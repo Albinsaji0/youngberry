@@ -47,18 +47,6 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
-        boost: {
-          DEFAULT: "hsl(var(--boost-glow))",
-        },
-        success: "hsl(var(--success))",
-      },
-      backgroundImage: {
-        'gradient-hero': 'var(--gradient-hero)',
-        'gradient-card': 'var(--gradient-card)',
-      },
-      boxShadow: {
-        'soft': 'var(--shadow-soft)',
-        'boost': 'var(--shadow-boost)',
       },
       borderRadius: {
         lg: "var(--radius)",
