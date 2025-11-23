@@ -50,7 +50,7 @@ export default function StudentSignup() {
 
         toast({
           title: "Account created!",
-          description: "Welcome to DealHub",
+          description: "Welcome to Youngberry",
         });
 
         navigate("/student/home");
@@ -70,7 +70,7 @@ export default function StudentSignup() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <CardTitle className="text-3xl font-bold text-primary">Join DealHub</CardTitle>
+          <CardTitle className="text-3xl font-bold text-primary">Join Youngberry</CardTitle>
           <CardDescription>Create your student account</CardDescription>
         </CardHeader>
         <CardContent>

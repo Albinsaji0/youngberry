@@ -56,7 +56,7 @@ export default function StudentHome() {
       {/* Top Bar */}
       <div className="bg-white border-b border-border sticky top-0 z-40">
         <div className="flex items-center justify-between p-4 max-w-2xl mx-auto">
-          <h1 className="text-2xl font-bold text-primary">DealHub</h1>
+          <h1 className="text-2xl font-bold text-primary">Youngberry</h1>
           <div className="flex gap-3">
             <Heart className="h-6 w-6 text-muted-foreground" />
             <Bell className="h-6 w-6 text-muted-foreground" />
