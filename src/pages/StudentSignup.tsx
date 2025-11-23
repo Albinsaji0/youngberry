@@ -38,15 +38,46 @@ export default function StudentSignup() {
         },
       });
 
-      if (authError) throw authError;
+      if (authError) {
+        // Handle "user already exists" error specifically
+        if (authError.message.includes("already registered")) {
+          toast({
+            variant: "destructive",
+            title: "Account already exists",
+            description: "This email is already registered. Please try logging in instead.",
+          });
+          setLoading(false);
+          return;
+        }
+        throw authError;
+      }
 
       if (authData.user) {
-        // Add student role
-        const { error: roleError } = await supabase
+        // Check if role already exists (in case of retry)
+        const { data: existingRole } = await supabase
           .from("user_roles")
-          .insert({ user_id: authData.user.id, role: "student" });
+          .select("id")
+          .eq("user_id", authData.user.id)
+          .eq("role", "student")
+          .single();
 
-        if (roleError) throw roleError;
+        // Only insert if role doesn't exist
+        if (!existingRole) {
+          const { error: roleError } = await supabase
+            .from("user_roles")
+            .insert({ user_id: authData.user.id, role: "student" });
+
+          if (roleError) {
+            console.error("Role creation error:", roleError);
+            toast({
+              variant: "destructive",
+              title: "Setup incomplete",
+              description: "Account created but role assignment failed. Please contact support.",
+            });
+            setLoading(false);
+            return;
+          }
+        }
 
         toast({
           title: "Account created!",
@@ -56,10 +87,11 @@ export default function StudentSignup() {
         navigate("/student/home");
       }
     } catch (error: any) {
+      console.error("Signup error:", error);
       toast({
         variant: "destructive",
         title: "Signup failed",
-        description: error.message,
+        description: error.message || "An unexpected error occurred. Please try again.",
       });
     } finally {
       setLoading(false);

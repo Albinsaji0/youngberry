@@ -25,17 +25,37 @@ export default function Login() {
         password,
       });
 
-      if (error) throw error;
+      if (error) {
+        throw new Error(error.message || "Invalid email or password");
+      }
 
       if (data.user) {
-        const role = await getUserRole(data.user.id);
-        if (role) {
-          navigate(getRoleRedirectPath(role));
-        } else {
-          throw new Error("User role not found");
+        let role = await getUserRole(data.user.id);
+        
+        // If no role exists, create a default student role (handles "ghost users")
+        if (!role) {
+          console.log("No role found for user, creating default student role");
+          const { error: roleError } = await supabase
+            .from("user_roles")
+            .insert({ user_id: data.user.id, role: "student" });
+
+          if (roleError) {
+            console.error("Failed to create default role:", roleError);
+            throw new Error("Account setup incomplete. Please contact support.");
+          }
+          
+          role = "student";
         }
+        
+        navigate(getRoleRedirectPath(role));
+        
+        toast({
+          title: "Welcome back!",
+          description: `Logged in as ${role}`,
+        });
       }
     } catch (error: any) {
+      console.error("Login error:", error);
       toast({
         variant: "destructive",
         title: "Login failed",
