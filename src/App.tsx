@@ -2,8 +2,20 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import Index from "./pages/Index";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+import Login from "./pages/Login";
+import StudentSignup from "./pages/StudentSignup";
+import StudentHome from "./pages/student/Home";
+import StudentCategories from "./pages/student/Categories";
+import StudentMapView from "./pages/student/MapView";
+import StudentIDPage from "./pages/student/IDPage";
+import StudentSettings from "./pages/student/Settings";
+import BusinessDashboard from "./pages/business/Dashboard";
+import NewDeal from "./pages/business/NewDeal";
+import AdminDashboard from "./pages/admin/Dashboard";
+import AdminBusinesses from "./pages/admin/Businesses";
+import NewBusiness from "./pages/admin/NewBusiness";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -14,12 +26,26 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <div className="min-h-screen bg-background">
-          <Routes>
-            <Route path="/" element={<Index />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </div>
+        <Routes>
+          <Route path="/" element={<Navigate to="/login" replace />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup/student" element={<StudentSignup />} />
+          
+          <Route path="/student/home" element={<ProtectedRoute allowedRoles={["student"]}><StudentHome /></ProtectedRoute>} />
+          <Route path="/student/categories" element={<ProtectedRoute allowedRoles={["student"]}><StudentCategories /></ProtectedRoute>} />
+          <Route path="/student/map" element={<ProtectedRoute allowedRoles={["student"]}><StudentMapView /></ProtectedRoute>} />
+          <Route path="/student/id" element={<ProtectedRoute allowedRoles={["student"]}><StudentIDPage /></ProtectedRoute>} />
+          <Route path="/student/settings" element={<ProtectedRoute allowedRoles={["student"]}><StudentSettings /></ProtectedRoute>} />
+          
+          <Route path="/business/dashboard" element={<ProtectedRoute allowedRoles={["business"]}><BusinessDashboard /></ProtectedRoute>} />
+          <Route path="/business/deals/new" element={<ProtectedRoute allowedRoles={["business"]}><NewDeal /></ProtectedRoute>} />
+          
+          <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboard /></ProtectedRoute>} />
+          <Route path="/admin/businesses" element={<ProtectedRoute allowedRoles={["admin"]}><AdminBusinesses /></ProtectedRoute>} />
+          <Route path="/admin/businesses/new" element={<ProtectedRoute allowedRoles={["admin"]}><NewBusiness /></ProtectedRoute>} />
+          
+          <Route path="*" element={<NotFound />} />
+        </Routes>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
