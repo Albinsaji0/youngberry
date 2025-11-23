@@ -1,0 +1,322 @@
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Loader2, Upload } from "lucide-react";
+
+interface Business {
+  id: string;
+  name: string;
+  address: string | null;
+  postcode_area: string | null;
+  logo_url: string | null;
+  category: string | null;
+  phone_number: string | null;
+  website_url: string | null;
+}
+
+const CATEGORIES = [
+  "Food",
+  "Bar",
+  "Café",
+  "Hair & Beauty",
+  "Gym",
+  "Retail",
+  "Entertainment",
+  "Services",
+  "Other",
+];
+
+export default function BusinessSettings() {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [business, setBusiness] = useState<Business | null>(null);
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  useEffect(() => {
+    loadBusinessAndUser();
+  }, []);
+
+  const loadBusinessAndUser = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        navigate("/login");
+        return;
+      }
+
+      setEmail(user.email || "");
+
+      const { data: businessData, error: businessError } = await supabase
+        .from("business")
+        .select("*")
+        .eq("owner_user_id", user.id)
+        .single();
+
+      if (businessError) throw businessError;
+      setBusiness(businessData);
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error loading profile",
+        description: error.message,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !business) return;
+
+    setUploading(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      const fileExt = file.name.split(".").pop();
+      const fileName = `${user.id}/${Date.now()}.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("business-logos")
+        .upload(fileName, file, { upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from("business-logos")
+        .getPublicUrl(fileName);
+
+      setBusiness({ ...business, logo_url: publicUrl });
+
+      toast({
+        title: "Logo uploaded",
+        description: "Remember to save changes to update your profile.",
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Upload failed",
+        description: error.message,
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!business) return;
+
+    setSaving(true);
+    try {
+      const { error } = await supabase
+        .from("business")
+        .update({
+          name: business.name,
+          address: business.address,
+          postcode_area: business.postcode_area,
+          logo_url: business.logo_url,
+          category: business.category,
+          phone_number: business.phone_number,
+          website_url: business.website_url,
+        })
+        .eq("id", business.id);
+
+      if (error) throw error;
+
+      toast({
+        title: "Profile updated",
+        description: "Your business profile has been saved successfully.",
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Save failed",
+        description: error.message,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    navigate("/login");
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!business) {
+    return (
+      <div className="container mx-auto p-6">
+        <p>Business profile not found.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto p-6 max-w-4xl">
+      <h1 className="text-3xl font-bold mb-6">Business Settings</h1>
+
+      <div className="space-y-6">
+        {/* Business Profile */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Business Profile</CardTitle>
+            <CardDescription>Manage your business information</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Logo */}
+            <div>
+              <Label>Logo</Label>
+              <div className="flex items-center gap-4 mt-2">
+                <Avatar className="h-20 w-20">
+                  <AvatarImage src={business.logo_url || ""} />
+                  <AvatarFallback>{business.name.substring(0, 2).toUpperCase()}</AvatarFallback>
+                </Avatar>
+                <div>
+                  <Input
+                    id="logo-upload"
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleLogoUpload}
+                    disabled={uploading}
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => document.getElementById("logo-upload")?.click()}
+                    disabled={uploading}
+                  >
+                    {uploading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
+                    Upload Logo
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Business Name */}
+            <div>
+              <Label htmlFor="name">Business Name</Label>
+              <Input
+                id="name"
+                value={business.name}
+                onChange={(e) => setBusiness({ ...business, name: e.target.value })}
+              />
+            </div>
+
+            {/* Category */}
+            <div>
+              <Label htmlFor="category">Category</Label>
+              <Select
+                value={business.category || ""}
+                onValueChange={(value) => setBusiness({ ...business, category: value })}
+              >
+                <SelectTrigger id="category">
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {CATEGORIES.map((cat) => (
+                    <SelectItem key={cat} value={cat}>
+                      {cat}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Address */}
+            <div>
+              <Label htmlFor="address">Address</Label>
+              <Input
+                id="address"
+                value={business.address || ""}
+                onChange={(e) => setBusiness({ ...business, address: e.target.value })}
+                placeholder="123 Main Street, Cambridge"
+              />
+            </div>
+
+            {/* Postcode Area */}
+            <div>
+              <Label htmlFor="postcode_area">Postcode Area</Label>
+              <Input
+                id="postcode_area"
+                value={business.postcode_area || ""}
+                onChange={(e) => setBusiness({ ...business, postcode_area: e.target.value.toUpperCase() })}
+                placeholder="CB1"
+                maxLength={10}
+              />
+              <p className="text-sm text-muted-foreground mt-1">
+                First part of your postcode (e.g., CB1, SW1A)
+              </p>
+            </div>
+
+            {/* Phone Number */}
+            <div>
+              <Label htmlFor="phone">Phone Number</Label>
+              <Input
+                id="phone"
+                type="tel"
+                value={business.phone_number || ""}
+                onChange={(e) => setBusiness({ ...business, phone_number: e.target.value })}
+                placeholder="+44 20 1234 5678"
+              />
+            </div>
+
+            {/* Website */}
+            <div>
+              <Label htmlFor="website">Website URL</Label>
+              <Input
+                id="website"
+                type="url"
+                value={business.website_url || ""}
+                onChange={(e) => setBusiness({ ...business, website_url: e.target.value })}
+                placeholder="https://www.example.com"
+              />
+            </div>
+
+            <Button onClick={handleSave} disabled={saving}>
+              {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+              Save Changes
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* Account */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Account</CardTitle>
+            <CardDescription>Manage your account settings</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <Label>Email</Label>
+              <Input value={email} disabled className="bg-muted" />
+            </div>
+
+            <Button variant="outline" onClick={handleLogout}>
+              Log Out
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
