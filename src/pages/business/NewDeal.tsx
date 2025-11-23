@@ -5,11 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { ImagePlus, X } from "lucide-react";
+import { ImagePlus, X, Sparkles, Loader2 } from "lucide-react";
 
 export default function NewDeal() {
   const [title, setTitle] = useState("");
@@ -20,6 +20,12 @@ export default function NewDeal() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageAlt, setImageAlt] = useState("");
   const [loading, setLoading] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [businessName, setBusinessName] = useState("");
+  const [typicalPrice, setTypicalPrice] = useState("");
+  const [costPerUnit, setCostPerUnit] = useState("");
+  const [goal, setGoal] = useState("");
+  const [targetAudience, setTargetAudience] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -66,6 +72,51 @@ export default function NewDeal() {
     setImageAlt("");
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
+    }
+  };
+
+  const handleAiSuggest = async () => {
+    if (!businessName || !category) {
+      toast({
+        variant: "destructive",
+        title: "Missing information",
+        description: "Please provide at least business name and category to get AI suggestions.",
+      });
+      return;
+    }
+
+    setAiLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('suggest-deal', {
+        body: {
+          businessName,
+          businessCategory: category,
+          typicalPrice: typicalPrice ? parseFloat(typicalPrice) : undefined,
+          costPerUnit: costPerUnit ? parseFloat(costPerUnit) : undefined,
+          goal: goal || undefined,
+          targetAudienceNotes: targetAudience || undefined,
+        }
+      });
+
+      if (error) throw error;
+
+      const suggestions = data.suggestions;
+      setTitle(suggestions.title);
+      setDescription(suggestions.description);
+      
+      toast({
+        title: "AI suggestions applied!",
+        description: "Review and edit the suggestions as needed.",
+      });
+    } catch (error: any) {
+      console.error('AI suggestion error:', error);
+      toast({
+        variant: "destructive",
+        title: "Failed to get AI suggestions",
+        description: error.message || "Please try again later.",
+      });
+    } finally {
+      setAiLoading(false);
     }
   };
 
@@ -157,9 +208,97 @@ export default function NewDeal() {
         <Card>
           <CardHeader>
             <CardTitle>Create New Deal</CardTitle>
+            <CardDescription>Fill in deal details or use AI to generate suggestions</CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {/* AI Assistant Section */}
+              <Card className="border-primary/20 bg-primary/5">
+                <CardHeader>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Sparkles className="h-5 w-5 text-primary" />
+                    AI Deal Assistant
+                  </CardTitle>
+                  <CardDescription>
+                    Help me design a better offer with AI-powered suggestions
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="businessName">Business Name</Label>
+                      <Input
+                        id="businessName"
+                        placeholder="e.g., Pizza Palace"
+                        value={businessName}
+                        onChange={(e) => setBusinessName(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="typicalPrice">Typical Price (£)</Label>
+                      <Input
+                        id="typicalPrice"
+                        type="number"
+                        step="0.01"
+                        placeholder="12.50"
+                        value={typicalPrice}
+                        onChange={(e) => setTypicalPrice(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="costPerUnit">Cost Per Unit (£)</Label>
+                      <Input
+                        id="costPerUnit"
+                        type="number"
+                        step="0.01"
+                        placeholder="5.00"
+                        value={costPerUnit}
+                        onChange={(e) => setCostPerUnit(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="goal">Goal</Label>
+                      <Input
+                        id="goal"
+                        placeholder="More weekday lunch traffic"
+                        value={goal}
+                        onChange={(e) => setGoal(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="targetAudience">Target Audience Notes</Label>
+                    <Input
+                      id="targetAudience"
+                      placeholder="First-year students, fresher week"
+                      value={targetAudience}
+                      onChange={(e) => setTargetAudience(e.target.value)}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={handleAiSuggest}
+                    disabled={aiLoading || !businessName || !category}
+                    className="w-full"
+                  >
+                    {aiLoading ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Generating suggestions...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="mr-2 h-4 w-4" />
+                        Get AI Suggestions
+                      </>
+                    )}
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {/* Original Form Fields */}
               <div className="space-y-2">
                 <Label htmlFor="title">Title</Label>
                 <Input
