@@ -13,6 +13,7 @@ import StudentMapView from "./pages/student/MapView";
 import StudentIDPage from "./pages/student/IDPage";
 import StudentSettings from "./pages/student/Settings";
 import DealDetail from "./pages/student/DealDetail";
+import { BusinessLayout } from "./components/business/BusinessLayout";
 import BusinessDashboard from "./pages/business/Dashboard";
 import NewDeal from "./pages/business/NewDeal";
 import BusinessBoosts from "./pages/business/Boosts";
@@ -47,12 +48,14 @@ const App = () => (
           <Route path="/student/id" element={<ProtectedRoute allowedRoles={["student"]}><StudentIDPage /></ProtectedRoute>} />
           <Route path="/student/settings" element={<ProtectedRoute allowedRoles={["student"]}><StudentSettings /></ProtectedRoute>} />
           
-          <Route path="/business/dashboard" element={<ProtectedRoute allowedRoles={["business"]}><BusinessDashboard /></ProtectedRoute>} />
-          <Route path="/business/deals/new" element={<ProtectedRoute allowedRoles={["business"]}><NewDeal /></ProtectedRoute>} />
-          <Route path="/business/boosts" element={<ProtectedRoute allowedRoles={["business"]}><BusinessBoosts /></ProtectedRoute>} />
-          <Route path="/business/insights" element={<ProtectedRoute allowedRoles={["business"]}><BusinessInsights /></ProtectedRoute>} />
-          <Route path="/business/qr" element={<ProtectedRoute allowedRoles={["business"]}><QRCodes /></ProtectedRoute>} />
-          <Route path="/business/settings" element={<ProtectedRoute allowedRoles={["business"]}><BusinessSettings /></ProtectedRoute>} />
+          <Route path="/business" element={<ProtectedRoute allowedRoles={["business"]}><BusinessLayout /></ProtectedRoute>}>
+            <Route path="dashboard" element={<BusinessDashboard />} />
+            <Route path="deals/new" element={<NewDeal />} />
+            <Route path="boosts" element={<BusinessBoosts />} />
+            <Route path="insights" element={<BusinessInsights />} />
+            <Route path="qr" element={<QRCodes />} />
+            <Route path="settings" element={<BusinessSettings />} />
+          </Route>
           
           <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboard /></ProtectedRoute>} />
           <Route path="/admin/businesses" element={<ProtectedRoute allowedRoles={["admin"]}><AdminBusinesses /></ProtectedRoute>} />
