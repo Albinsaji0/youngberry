@@ -12,6 +12,7 @@ interface Deal {
   description: string;
   category: string;
   is_boosted: boolean;
+  boost_expires_at: string | null;
   business: {
     name: string;
     postcode_prefix: string | null;
@@ -124,7 +125,17 @@ export default function StudentHome() {
         return;
       }
 
-      setDeals((data || []) as any);
+      // Sort deals: boosted first
+      const sortedDeals = (data || []).sort((a: any, b: any) => {
+        const aIsBoosted = a.is_boosted && a.boost_expires_at && new Date(a.boost_expires_at) > new Date();
+        const bIsBoosted = b.is_boosted && b.boost_expires_at && new Date(b.boost_expires_at) > new Date();
+        
+        if (aIsBoosted && !bIsBoosted) return -1;
+        if (!aIsBoosted && bIsBoosted) return 1;
+        return 0;
+      });
+
+      setDeals(sortedDeals as any);
     } catch (err: any) {
       console.error("Unexpected error while loading deals:", err);
       toast({
@@ -135,7 +146,9 @@ export default function StudentHome() {
     }
   };
 
-  const boostedDeals = deals.filter((d) => d.is_boosted);
+  const boostedDeals = deals.filter((d) => 
+    d.is_boosted && d.boost_expires_at && new Date(d.boost_expires_at) > new Date()
+  );
   const filteredDeals = selectedCategory
     ? deals.filter((d) => d.category === selectedCategory)
     : deals;
