@@ -1,14 +1,15 @@
 import { BottomNav } from "@/components/student/BottomNav";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, CarouselApi } from "@/components/ui/carousel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { MapPin, Utensils, Tv, ShoppingCart, Scissors, Smartphone, Plane, Dumbbell, GraduationCap, Sparkles, Search } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
+import Autoplay from "embla-carousel-autoplay";
 
 interface Deal {
   id: string;
@@ -54,6 +55,7 @@ export default function StudentHome() {
   const [selectedArea, setSelectedArea] = useState<string>("All Areas");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [loading, setLoading] = useState(true);
+  const [api, setApi] = useState<CarouselApi>();
 
   const categories = [
     "Food & Restaurants",
@@ -156,7 +158,8 @@ export default function StudentHome() {
       filtered = filtered.filter(
         (deal) =>
           deal.title.toLowerCase().includes(query) ||
-          deal.businessName.toLowerCase().includes(query)
+          deal.businessName.toLowerCase().includes(query) ||
+          deal.category.toLowerCase().includes(query)
       );
     }
 
@@ -206,13 +209,13 @@ export default function StudentHome() {
       <div className="max-w-2xl mx-auto px-4 py-6">
         {/* Search Bar */}
         <div className="relative mb-6">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
           <Input
             type="text"
-            placeholder="Search deals or businesses..."
+            placeholder="Search for restaurants, shops…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
+            className="pl-10 h-12 rounded-full"
           />
         </div>
 
@@ -244,7 +247,20 @@ export default function StudentHome() {
               <Sparkles className="h-5 w-5 text-primary" />
               Boosted Deals
             </h2>
-            <Carousel className="w-full">
+            <Carousel 
+              className="w-full"
+              setApi={setApi}
+              plugins={boostedDeals.length > 1 ? [
+                Autoplay({
+                  delay: 3000,
+                  stopOnInteraction: true,
+                  stopOnMouseEnter: true,
+                }),
+              ] : []}
+              opts={{
+                loop: boostedDeals.length > 1,
+              }}
+            >
               <CarouselContent>
                 {boostedDeals.map((deal) => {
                   const CategoryIcon = getCategoryIcon(deal.category);
@@ -281,8 +297,12 @@ export default function StudentHome() {
                   );
                 })}
               </CarouselContent>
-              <CarouselPrevious />
-              <CarouselNext />
+              {boostedDeals.length > 1 && (
+                <>
+                  <CarouselPrevious />
+                  <CarouselNext />
+                </>
+              )}
             </Carousel>
           </div>
         ) : selectedCategory && !loading ? (
@@ -294,7 +314,7 @@ export default function StudentHome() {
         {/* Deals by Category */}
         {!loading && regularDeals.length === 0 && boostedDeals.length === 0 && searchQuery.trim() && (
           <div className="text-center py-12 bg-muted/50 rounded-lg">
-            <p className="text-muted-foreground">No deals match your search.</p>
+            <p className="text-muted-foreground">No deals match your search. Try another keyword.</p>
           </div>
         )}
 
