@@ -56,6 +56,7 @@ export default function StudentHome() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [api, setApi] = useState<CarouselApi>();
+  const [current, setCurrent] = useState(0);
 
   const categories = [
     "Food & Restaurants",
@@ -75,6 +76,18 @@ export default function StudentHome() {
   useEffect(() => {
     fetchDeals();
   }, [selectedArea]);
+
+  useEffect(() => {
+    if (!api) {
+      return;
+    }
+
+    setCurrent(api.selectedScrollSnap());
+
+    api.on("select", () => {
+      setCurrent(api.selectedScrollSnap());
+    });
+  }, [api]);
 
   const fetchAreas = async () => {
     try {
@@ -247,63 +260,84 @@ export default function StudentHome() {
               <Sparkles className="h-5 w-5 text-primary" />
               Boosted Deals
             </h2>
-            <Carousel 
-              className="w-full"
-              setApi={setApi}
-              plugins={boostedDeals.length > 1 ? [
-                Autoplay({
-                  delay: 3000,
-                  stopOnInteraction: true,
-                  stopOnMouseEnter: true,
-                }),
-              ] : []}
-              opts={{
-                loop: boostedDeals.length > 1,
-              }}
-            >
-              <CarouselContent>
-                {boostedDeals.map((deal) => {
-                  const CategoryIcon = getCategoryIcon(deal.category);
-                  return (
-                    <CarouselItem key={deal.id} className="md:basis-1/2 lg:basis-1/3">
-                      <Card 
-                        className="overflow-hidden border-primary/20 shadow-lg cursor-pointer hover:shadow-xl transition-shadow"
-                        onClick={() => navigate(`/student/deals/${deal.id}`)}
-                      >
-                        <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5">
-                          {deal.image_url ? (
-                            <img
-                              src={deal.image_url}
-                              alt={deal.image_alt || deal.title}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center">
-                              {CategoryIcon && <CategoryIcon className="h-16 w-16 text-primary/40" />}
-                            </div>
-                          )}
-                          <Badge className="absolute top-2 right-2 bg-primary">
-                            <Sparkles className="h-3 w-3 mr-1" />
-                            Boosted
-                          </Badge>
-                        </div>
-                        <CardContent className="p-4">
-                          <h3 className="font-semibold text-lg mb-1">{deal.title}</h3>
-                          <p className="text-sm text-muted-foreground mb-2">{deal.businessName}</p>
-                          <Badge variant="secondary">{deal.category}</Badge>
-                        </CardContent>
-                      </Card>
-                    </CarouselItem>
-                  );
-                })}
-              </CarouselContent>
+            <div className="relative">
+              <Carousel 
+                className="w-full"
+                setApi={setApi}
+                plugins={boostedDeals.length > 1 ? [
+                  Autoplay({
+                    delay: 3000,
+                    stopOnInteraction: true,
+                    stopOnMouseEnter: true,
+                  }),
+                ] : []}
+                opts={{
+                  loop: boostedDeals.length > 1,
+                  align: "start",
+                }}
+              >
+                <CarouselContent className="-ml-2 md:-ml-4">
+                  {boostedDeals.map((deal) => {
+                    const CategoryIcon = getCategoryIcon(deal.category);
+                    return (
+                      <CarouselItem key={deal.id} className="pl-2 md:pl-4 basis-[85%] md:basis-1/2 lg:basis-1/3">
+                        <Card 
+                          className="overflow-hidden border-primary/20 shadow-lg cursor-pointer hover:shadow-xl transition-shadow"
+                          onClick={() => navigate(`/student/deals/${deal.id}`)}
+                        >
+                          <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5">
+                            {deal.image_url ? (
+                              <img
+                                src={deal.image_url}
+                                alt={deal.image_alt || deal.title}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                {CategoryIcon && <CategoryIcon className="h-16 w-16 text-primary/40" />}
+                              </div>
+                            )}
+                            <Badge className="absolute top-2 right-2 bg-primary">
+                              <Sparkles className="h-3 w-3 mr-1" />
+                              Boosted
+                            </Badge>
+                          </div>
+                          <CardContent className="p-4">
+                            <h3 className="font-semibold text-lg mb-1">{deal.title}</h3>
+                            <p className="text-sm text-muted-foreground mb-2">{deal.businessName}</p>
+                            <Badge variant="secondary">{deal.category}</Badge>
+                          </CardContent>
+                        </Card>
+                      </CarouselItem>
+                    );
+                  })}
+                </CarouselContent>
+                {boostedDeals.length > 1 && (
+                  <>
+                    <CarouselPrevious className="hidden md:flex" />
+                    <CarouselNext className="hidden md:flex" />
+                  </>
+                )}
+              </Carousel>
+              
+              {/* Pagination Dots */}
               {boostedDeals.length > 1 && (
-                <>
-                  <CarouselPrevious />
-                  <CarouselNext />
-                </>
+                <div className="flex justify-center gap-2 mt-4">
+                  {boostedDeals.map((_, index) => (
+                    <button
+                      key={index}
+                      className={`h-2 rounded-full transition-all ${
+                        index === current
+                          ? "w-6 bg-primary"
+                          : "w-2 bg-primary/30 hover:bg-primary/50"
+                      }`}
+                      onClick={() => api?.scrollTo(index)}
+                      aria-label={`Go to slide ${index + 1}`}
+                    />
+                  ))}
+                </div>
               )}
-            </Carousel>
+            </div>
           </div>
         ) : selectedCategory && !loading ? (
           <div className="mb-6 p-8 text-center bg-muted/50 rounded-lg">
