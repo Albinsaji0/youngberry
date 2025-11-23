@@ -13,28 +13,70 @@ interface Deal {
   is_boosted: boolean;
   business: {
     name: string;
+    postcode_prefix: string | null;
   };
 }
 
 export default function StudentHome() {
   const [deals, setDeals] = useState<Deal[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [areas, setAreas] = useState<string[]>([]);
+  const [selectedArea, setSelectedArea] = useState<string>("");
 
   const categories = ["Food", "Entertainment", "Groceries", "Hair & Beauty", "Tech", "Travel"];
 
   useEffect(() => {
-    loadDeals();
+    loadAreasAndDeals();
   }, []);
 
+  useEffect(() => {
+    loadDeals();
+  }, [selectedArea]);
+
+  const loadAreasAndDeals = async () => {
+    // Load distinct areas
+    const { data: businessData } = await supabase
+      .from("business")
+      .select("postcode_prefix")
+      .not("postcode_prefix", "is", null)
+      .neq("postcode_prefix", "");
+
+    if (businessData) {
+      const uniqueAreas = [...new Set(businessData.map(b => b.postcode_prefix).filter(Boolean))] as string[];
+      setAreas(uniqueAreas);
+      if (uniqueAreas.length > 0 && !selectedArea) {
+        setSelectedArea(uniqueAreas[0]);
+      }
+    }
+
+    loadDeals();
+  };
+
   const loadDeals = async () => {
-    const { data, error } = await supabase
+    let query = supabase
       .from("deal")
       .select(`
         *,
         business:business_id (
-          name
+          name,
+          postcode_prefix
         )
       `);
+
+    // Filter by area if one is selected
+    if (selectedArea) {
+      const { data: businessesInArea } = await supabase
+        .from("business")
+        .select("id")
+        .eq("postcode_prefix", selectedArea);
+
+      if (businessesInArea) {
+        const businessIds = businessesInArea.map(b => b.id);
+        query = query.in("business_id", businessIds);
+      }
+    }
+
+    const { data } = await query;
 
     if (data) {
       setDeals(data as any);
@@ -65,6 +107,23 @@ export default function StudentHome() {
       </div>
 
       <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
+        {/* Area Selector */}
+        {areas.length > 0 && (
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Select Area</label>
+            <select
+              value={selectedArea}
+              onChange={(e) => setSelectedArea(e.target.value)}
+              className="w-full px-3 py-2 border rounded-md bg-background"
+            >
+              {areas.map((area) => (
+                <option key={area} value={area}>
+                  {area}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         {/* Boosted Deals Carousel */}
         {boostedDeals.length > 0 && (
           <div className="space-y-3">

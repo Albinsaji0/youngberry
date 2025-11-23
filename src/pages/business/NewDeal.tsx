@@ -29,13 +29,31 @@ export default function NewDeal() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      const { data: businessData } = await supabase
+      // Look up business by owner_user_id
+      let { data: businessData } = await supabase
         .from("business")
         .select("id")
         .eq("owner_user_id", user.id)
-        .single();
+        .maybeSingle();
 
-      if (!businessData) throw new Error("Business not found");
+      // Auto-create business if it doesn't exist
+      if (!businessData) {
+        const { data: newBusiness, error: createError } = await supabase
+          .from("business")
+          .insert({
+            owner_user_id: user.id,
+            name: "My Business",
+            address: "",
+            city: "",
+            postcode: "",
+            postcode_prefix: "",
+          })
+          .select("id")
+          .single();
+
+        if (createError) throw createError;
+        businessData = newBusiness;
+      }
 
       const { error } = await supabase.from("deal").insert({
         business_id: businessData.id,
