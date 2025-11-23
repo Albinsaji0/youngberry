@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Package, BarChart3, QrCode, Settings } from "lucide-react";
+import { Package, BarChart3, QrCode, Settings, Zap } from "lucide-react";
+import Boosts from "./Boosts";
 
 interface Business {
   id: string;
@@ -15,6 +16,7 @@ interface Business {
   city: string | null;
   postcode: string | null;
   postcode_prefix: string | null;
+  boost_credits: number;
 }
 
 interface Deal {
@@ -22,6 +24,7 @@ interface Deal {
   title: string;
   category: string;
   is_boosted: boolean;
+  boost_expires_at: string | null;
 }
 
 interface DealWithRedemptions extends Deal {
@@ -148,6 +151,70 @@ export default function BusinessDashboard() {
     }
   };
 
+  const handleBoostDeal = async (dealId: string) => {
+    if (!business) return;
+
+    try {
+      if (business.boost_credits <= 0) {
+        toast({
+          variant: "destructive",
+          title: "No Boost credits",
+          description: "You have no Boost credits. Go to the Boosts tab to buy more.",
+        });
+        return;
+      }
+
+      // Decrement credits
+      const { error: updateBusinessError } = await supabase
+        .from("business")
+        .update({ boost_credits: business.boost_credits - 1 })
+        .eq("id", business.id);
+
+      if (updateBusinessError) throw updateBusinessError;
+
+      // Update deal
+      const boostExpiresAt = new Date();
+      boostExpiresAt.setHours(boostExpiresAt.getHours() + 24);
+
+      const { error: updateDealError } = await supabase
+        .from("deal")
+        .update({
+          is_boosted: true,
+          boost_expires_at: boostExpiresAt.toISOString(),
+        })
+        .eq("id", dealId);
+
+      if (updateDealError) throw updateDealError;
+
+      // Insert transaction
+      const { error: insertTxError } = await supabase
+        .from("boost_transaction")
+        .insert({
+          business_id: business.id,
+          type: "spend",
+          credits: -1,
+          amount_paid: 0,
+          currency: "GBP",
+          related_deal_id: dealId,
+        });
+
+      if (insertTxError) throw insertTxError;
+
+      toast({
+        title: "Deal boosted",
+        description: "Your deal has been boosted for 24 hours.",
+      });
+
+      await ensureBusinessAndLoadData();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error boosting deal",
+        description: error.message,
+      });
+    }
+  };
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
     toast({ title: "Logged out successfully" });
@@ -168,10 +235,14 @@ export default function BusinessDashboard() {
         </div>
 
         <Tabs defaultValue="deals" className="w-full">
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="deals" className="flex items-center gap-2">
               <Package className="h-4 w-4" />
               Deals
+            </TabsTrigger>
+            <TabsTrigger value="boosts" className="flex items-center gap-2">
+              <Zap className="h-4 w-4" />
+              Boosts
             </TabsTrigger>
             <TabsTrigger value="insights" className="flex items-center gap-2">
               <BarChart3 className="h-4 w-4" />
@@ -202,15 +273,28 @@ export default function BusinessDashboard() {
                   <div className="space-y-3">
                     {deals.map((deal) => (
                       <Card key={deal.id}>
-                        <CardContent className="p-4 flex justify-between items-center">
-                          <div>
-                            <h3 className="font-semibold">{deal.title}</h3>
-                            <p className="text-sm text-muted-foreground">{deal.category}</p>
-                            <p className="text-xs text-muted-foreground mt-1">
-                              {deal.redemption_count} redemption{deal.redemption_count !== 1 ? 's' : ''}
-                            </p>
+                        <CardContent className="p-4">
+                          <div className="flex justify-between items-start">
+                            <div className="flex-1">
+                              <h3 className="font-semibold">{deal.title}</h3>
+                              <p className="text-sm text-muted-foreground">{deal.category}</p>
+                              <p className="text-xs text-muted-foreground mt-1">
+                                {deal.redemption_count} redemption{deal.redemption_count !== 1 ? 's' : ''}
+                              </p>
+                            </div>
+                            <div className="flex gap-2 items-center">
+                              {deal.is_boosted && deal.boost_expires_at && new Date(deal.boost_expires_at) > new Date() && (
+                                <Badge variant="secondary">Boosted</Badge>
+                              )}
+                              <Button
+                                size="sm"
+                                onClick={() => handleBoostDeal(deal.id)}
+                              >
+                                <Zap className="h-4 w-4 mr-1" />
+                                Boost for 24h
+                              </Button>
+                            </div>
                           </div>
-                          {deal.is_boosted && <Badge>Boosted</Badge>}
                         </CardContent>
                       </Card>
                     ))}
@@ -229,6 +313,10 @@ export default function BusinessDashboard() {
                 </p>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="boosts">
+            <Boosts />
           </TabsContent>
 
           <TabsContent value="insights" className="space-y-4">

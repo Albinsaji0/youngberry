@@ -14,9 +14,58 @@ export type Database = {
   }
   public: {
     Tables: {
+      boost_transaction: {
+        Row: {
+          amount_paid: number | null
+          business_id: string
+          created_at: string
+          credits: number
+          currency: string | null
+          id: string
+          related_deal_id: string | null
+          type: string
+        }
+        Insert: {
+          amount_paid?: number | null
+          business_id: string
+          created_at?: string
+          credits: number
+          currency?: string | null
+          id?: string
+          related_deal_id?: string | null
+          type: string
+        }
+        Update: {
+          amount_paid?: number | null
+          business_id?: string
+          created_at?: string
+          credits?: number
+          currency?: string | null
+          id?: string
+          related_deal_id?: string | null
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "boost_transaction_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "business"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boost_transaction_related_deal_id_fkey"
+            columns: ["related_deal_id"]
+            isOneToOne: false
+            referencedRelation: "deal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       business: {
         Row: {
           address: string | null
+          boost_credits: number
           city: string | null
           created_at: string
           id: string
@@ -30,6 +79,7 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          boost_credits?: number
           city?: string | null
           created_at?: string
           id?: string
@@ -43,6 +93,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          boost_credits?: number
           city?: string | null
           created_at?: string
           id?: string
@@ -58,6 +109,7 @@ export type Database = {
       }
       deal: {
         Row: {
+          boost_expires_at: string | null
           business_id: string
           category: string
           created_at: string
@@ -68,6 +120,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          boost_expires_at?: string | null
           business_id: string
           category: string
           created_at?: string
@@ -78,6 +131,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          boost_expires_at?: string | null
           business_id?: string
           category?: string
           created_at?: string
