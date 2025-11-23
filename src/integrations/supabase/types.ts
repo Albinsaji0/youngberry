@@ -66,44 +66,62 @@ export type Database = {
         Row: {
           address: string | null
           boost_credits: number
+          category: string | null
           city: string | null
           created_at: string
           id: string
           latitude: number | null
+          logo_url: string | null
           longitude: number | null
           name: string
+          opening_hours: Json | null
           owner_user_id: string
+          phone_number: string | null
           postcode: string | null
+          postcode_area: string | null
           postcode_prefix: string | null
           updated_at: string
+          website_url: string | null
         }
         Insert: {
           address?: string | null
           boost_credits?: number
+          category?: string | null
           city?: string | null
           created_at?: string
           id?: string
           latitude?: number | null
+          logo_url?: string | null
           longitude?: number | null
           name: string
+          opening_hours?: Json | null
           owner_user_id: string
+          phone_number?: string | null
           postcode?: string | null
+          postcode_area?: string | null
           postcode_prefix?: string | null
           updated_at?: string
+          website_url?: string | null
         }
         Update: {
           address?: string | null
           boost_credits?: number
+          category?: string | null
           city?: string | null
           created_at?: string
           id?: string
           latitude?: number | null
+          logo_url?: string | null
           longitude?: number | null
           name?: string
+          opening_hours?: Json | null
           owner_user_id?: string
+          phone_number?: string | null
           postcode?: string | null
+          postcode_area?: string | null
           postcode_prefix?: string | null
           updated_at?: string
+          website_url?: string | null
         }
         Relationships: []
       }
@@ -114,12 +132,17 @@ export type Database = {
           category: string
           created_at: string
           description: string | null
+          end_date: string | null
           id: string
           image_alt: string | null
           image_url: string | null
           is_boosted: boolean
+          redemption_count: number
+          start_date: string | null
+          status: string
           title: string
           updated_at: string
+          view_count: number
         }
         Insert: {
           boost_expires_at?: string | null
@@ -127,12 +150,17 @@ export type Database = {
           category: string
           created_at?: string
           description?: string | null
+          end_date?: string | null
           id?: string
           image_alt?: string | null
           image_url?: string | null
           is_boosted?: boolean
+          redemption_count?: number
+          start_date?: string | null
+          status?: string
           title: string
           updated_at?: string
+          view_count?: number
         }
         Update: {
           boost_expires_at?: string | null
@@ -140,12 +168,17 @@ export type Database = {
           category?: string
           created_at?: string
           description?: string | null
+          end_date?: string | null
           id?: string
           image_alt?: string | null
           image_url?: string | null
           is_boosted?: boolean
+          redemption_count?: number
+          start_date?: string | null
+          status?: string
           title?: string
           updated_at?: string
+          view_count?: number
         }
         Relationships: [
           {
@@ -231,6 +264,41 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      promo_code: {
+        Row: {
+          business_id: string
+          code: string
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean
+        }
+        Insert: {
+          business_id: string
+          code: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+        }
+        Update: {
+          business_id?: string
+          code?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "promo_code_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "business"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       redemption: {
         Row: {

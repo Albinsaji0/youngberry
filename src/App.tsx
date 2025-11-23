@@ -15,6 +15,10 @@ import StudentSettings from "./pages/student/Settings";
 import DealDetail from "./pages/student/DealDetail";
 import BusinessDashboard from "./pages/business/Dashboard";
 import NewDeal from "./pages/business/NewDeal";
+import BusinessBoosts from "./pages/business/Boosts";
+import BusinessSettings from "./pages/business/Settings";
+import BusinessInsights from "./pages/business/Insights";
+import QRCodes from "./pages/business/QRCodes";
 import AdminDashboard from "./pages/admin/Dashboard";
 import AdminBusinesses from "./pages/admin/Businesses";
 import NewBusiness from "./pages/admin/NewBusiness";
@@ -45,6 +49,10 @@ const App = () => (
           
           <Route path="/business/dashboard" element={<ProtectedRoute allowedRoles={["business"]}><BusinessDashboard /></ProtectedRoute>} />
           <Route path="/business/deals/new" element={<ProtectedRoute allowedRoles={["business"]}><NewDeal /></ProtectedRoute>} />
+          <Route path="/business/boosts" element={<ProtectedRoute allowedRoles={["business"]}><BusinessBoosts /></ProtectedRoute>} />
+          <Route path="/business/insights" element={<ProtectedRoute allowedRoles={["business"]}><BusinessInsights /></ProtectedRoute>} />
+          <Route path="/business/qr" element={<ProtectedRoute allowedRoles={["business"]}><QRCodes /></ProtectedRoute>} />
+          <Route path="/business/settings" element={<ProtectedRoute allowedRoles={["business"]}><BusinessSettings /></ProtectedRoute>} />
           
           <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboard /></ProtectedRoute>} />
           <Route path="/admin/businesses" element={<ProtectedRoute allowedRoles={["admin"]}><AdminBusinesses /></ProtectedRoute>} />
