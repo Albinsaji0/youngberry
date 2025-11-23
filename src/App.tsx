@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import Login from "./pages/Login";
 import StudentSignup from "./pages/StudentSignup";
+import AdminSignup from "./pages/AdminSignup";
 import StudentHome from "./pages/student/Home";
 import StudentCategories from "./pages/student/Categories";
 import StudentMapView from "./pages/student/MapView";
@@ -28,8 +29,10 @@ const App = () => (
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Navigate to="/login" replace />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup/student" element={<StudentSignup />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup/student" element={<StudentSignup />} />
+            {/* TESTING ONLY: Remove /signup/admin route before production */}
+            <Route path="/signup/admin" element={<AdminSignup />} />
           
           <Route path="/student/home" element={<ProtectedRoute allowedRoles={["student"]}><StudentHome /></ProtectedRoute>} />
           <Route path="/student/categories" element={<ProtectedRoute allowedRoles={["student"]}><StudentCategories /></ProtectedRoute>} />
