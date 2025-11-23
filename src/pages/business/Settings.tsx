@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,32 +34,41 @@ const CATEGORIES = [
 ];
 
 export default function BusinessSettings() {
-  const navigate = useNavigate();
+  const { business: contextBusiness } = useOutletContext<{ business: Business }>();
   const { toast } = useToast();
   const [business, setBusiness] = useState<Business | null>(null);
   const [email, setEmail] = useState("");
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
-    loadBusinessAndUser();
-  }, []);
+    loadUser();
+    if (contextBusiness) {
+      loadFullBusiness();
+    }
+  }, [contextBusiness]);
 
-  const loadBusinessAndUser = async () => {
+  const loadUser = async () => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        navigate("/login");
-        return;
+      if (user) {
+        setEmail(user.email || "");
       }
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error loading user",
+        description: error.message,
+      });
+    }
+  };
 
-      setEmail(user.email || "");
-
+  const loadFullBusiness = async () => {
+    try {
       const { data: businessData, error: businessError } = await supabase
         .from("business")
         .select("*")
-        .eq("owner_user_id", user.id)
+        .eq("id", contextBusiness.id)
         .single();
 
       if (businessError) throw businessError;
@@ -67,11 +76,9 @@ export default function BusinessSettings() {
     } catch (error: any) {
       toast({
         variant: "destructive",
-        title: "Error loading profile",
+        title: "Error loading business",
         description: error.message,
       });
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -149,30 +156,20 @@ export default function BusinessSettings() {
     }
   };
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    navigate("/login");
-  };
-
-  if (loading) {
+  if (!business) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
+      <div className="flex items-center justify-center p-8">
         <Loader2 className="h-8 w-8 animate-spin" />
       </div>
     );
   }
 
-  if (!business) {
-    return (
-      <div className="container mx-auto p-6">
-        <p>Business profile not found.</p>
-      </div>
-    );
-  }
-
   return (
-    <div className="container mx-auto p-6 max-w-4xl">
-      <h1 className="text-3xl font-bold mb-6">Business Settings</h1>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold">Settings</h1>
+        <p className="text-muted-foreground">Manage your business profile and account</p>
+      </div>
 
       <div className="space-y-6">
         {/* Business Profile */}
@@ -309,11 +306,10 @@ export default function BusinessSettings() {
             <div>
               <Label>Email</Label>
               <Input value={email} disabled className="bg-muted" />
+              <p className="text-sm text-muted-foreground mt-1">
+                Contact support to change your email address
+              </p>
             </div>
-
-            <Button variant="outline" onClick={handleLogout}>
-              Log Out
-            </Button>
           </CardContent>
         </Card>
       </div>

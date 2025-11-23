@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, QrCode } from "lucide-react";
+import { QrCode } from "lucide-react";
 
 interface Business {
   id: string;
@@ -25,57 +25,37 @@ interface PromoCode {
 }
 
 export default function QRCodes() {
-  const navigate = useNavigate();
+  const { business } = useOutletContext<{ business: Business }>();
   const { toast } = useToast();
-  const [business, setBusiness] = useState<Business | null>(null);
   const [promoCodes, setPromoCodes] = useState<PromoCode[]>([]);
-  const [loading, setLoading] = useState(true);
   const [newCodeDescription, setNewCodeDescription] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   useEffect(() => {
-    loadBusinessAndCodes();
-  }, []);
+    if (business) {
+      loadPromoCodes(business.id);
+    }
+  }, [business]);
 
-  const loadBusinessAndCodes = async () => {
+  const loadPromoCodes = async (businessId: string) => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        navigate("/login");
-        return;
-      }
+      const { data, error } = await supabase
+        .from("promo_code")
+        .select("*")
+        .eq("business_id", businessId)
+        .order("created_at", { ascending: false });
 
-      const { data: businessData, error: businessError } = await supabase
-        .from("business")
-        .select("id, name")
-        .eq("owner_user_id", user.id)
-        .single();
-
-      if (businessError) throw businessError;
-      setBusiness(businessData);
-
-      await loadPromoCodes(businessData.id);
+      if (error) throw error;
+      setPromoCodes(data || []);
     } catch (error: any) {
       toast({
         variant: "destructive",
-        title: "Error loading data",
+        title: "Error loading promo codes",
         description: error.message,
       });
-    } finally {
-      setLoading(false);
     }
   };
 
-  const loadPromoCodes = async (businessId: string) => {
-    const { data, error } = await supabase
-      .from("promo_code")
-      .select("*")
-      .eq("business_id", businessId)
-      .order("created_at", { ascending: false });
-
-    if (error) throw error;
-    setPromoCodes(data || []);
-  };
 
   const generateRandomCode = () => {
     const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -144,19 +124,14 @@ export default function QRCodes() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
-  }
-
   const qrUrl = business ? `https://youngberry.app/redeem?businessId=${business.id}` : "";
 
   return (
-    <div className="container mx-auto p-6">
-      <h1 className="text-3xl font-bold mb-6">QR & Codes</h1>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold">QR & Codes</h1>
+        <p className="text-muted-foreground">Redemption tools for in-store and online</p>
+      </div>
 
       <div className="space-y-6">
         {/* In-store QR */}

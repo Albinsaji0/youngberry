@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -24,38 +25,26 @@ interface BoostTransaction {
 }
 
 export default function Boosts() {
-  const [business, setBusiness] = useState<Business | null>(null);
+  const { business } = useOutletContext<{ business: Business }>();
   const [transactions, setTransactions] = useState<BoostTransaction[]>([]);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
-    loadBusinessAndTransactions();
-  }, []);
+    if (business) {
+      loadTransactions();
+    }
+  }, [business]);
 
-  const loadBusinessAndTransactions = async () => {
+  const loadTransactions = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      // Load business
-      const { data: businessData, error: businessError } = await supabase
-        .from("business")
-        .select("id, boost_credits")
-        .eq("owner_user_id", user.id)
-        .single();
-
-      if (businessError) throw businessError;
-      setBusiness(businessData);
-
-      // Load transactions
       const { data: transactionsData, error: transactionsError } = await supabase
         .from("boost_transaction")
         .select(`
           *,
           deal:related_deal_id(title)
         `)
-        .eq("business_id", businessData.id)
+        .eq("business_id", business.id)
         .order("created_at", { ascending: false });
 
       if (transactionsError) throw transactionsError;
@@ -100,7 +89,7 @@ export default function Boosts() {
         description: `${amount} Boost credits added to your account.`,
       });
 
-      await loadBusinessAndTransactions();
+      await loadTransactions();
     } catch (error: any) {
       toast({
         variant: "destructive",

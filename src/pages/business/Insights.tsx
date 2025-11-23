@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, TrendingUp, Users, Zap, Target } from "lucide-react";
+import { TrendingUp, Users, Zap, Target } from "lucide-react";
 
 interface Business {
   id: string;
@@ -23,10 +23,8 @@ interface RedemptionByDay {
 }
 
 export default function BusinessInsights() {
-  const navigate = useNavigate();
+  const { business } = useOutletContext<{ business: Business }>();
   const { toast } = useToast();
-  const [business, setBusiness] = useState<Business | null>(null);
-  const [loading, setLoading] = useState(true);
   
   // KPIs
   const [totalRedemptions, setTotalRedemptions] = useState(0);
@@ -39,32 +37,18 @@ export default function BusinessInsights() {
   const [topDeals, setTopDeals] = useState<DealPerformance[]>([]);
 
   useEffect(() => {
-    loadInsights();
-  }, []);
+    if (business) {
+      loadInsights();
+    }
+  }, [business]);
 
   const loadInsights = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        navigate("/login");
-        return;
-      }
-
-      // Get business
-      const { data: businessData, error: businessError } = await supabase
-        .from("business")
-        .select("id, name")
-        .eq("owner_user_id", user.id)
-        .single();
-
-      if (businessError) throw businessError;
-      setBusiness(businessData);
-
       // Get all redemptions for this business
       const { data: allRedemptions, error: redemptionsError } = await supabase
         .from("redemption")
         .select("id, redeemed_at, student_user_id")
-        .eq("business_id", businessData.id);
+        .eq("business_id", business.id);
 
       if (redemptionsError) throw redemptionsError;
 
@@ -87,7 +71,7 @@ export default function BusinessInsights() {
       const { count: activeCount, error: activeError } = await supabase
         .from("deal")
         .select("*", { count: "exact", head: true })
-        .eq("business_id", businessData.id)
+        .eq("business_id", business.id)
         .eq("status", "active");
 
       if (activeError) throw activeError;
@@ -109,7 +93,7 @@ export default function BusinessInsights() {
       const { data: dealsData, error: dealsError } = await supabase
         .from("deal")
         .select("id, title, redemption_count, view_count")
-        .eq("business_id", businessData.id)
+        .eq("business_id", business.id)
         .order("redemption_count", { ascending: false })
         .limit(5);
 
@@ -122,22 +106,15 @@ export default function BusinessInsights() {
         title: "Error loading insights",
         description: error.message,
       });
-    } finally {
-      setLoading(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
-  }
-
   return (
-    <div className="container mx-auto p-6">
-      <h1 className="text-3xl font-bold mb-6">Insights</h1>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold">Insights</h1>
+        <p className="text-muted-foreground">Analytics for your business</p>
+      </div>
 
       {/* KPIs */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
