@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Package, BarChart3, QrCode, Settings, Zap } from "lucide-react";
+import { Package, BarChart3, QrCode, Settings, Zap, ImageIcon } from "lucide-react";
 import Boosts from "./Boosts";
 
 interface Business {
@@ -25,6 +25,8 @@ interface Deal {
   category: string;
   is_boosted: boolean;
   boost_expires_at: string | null;
+  image_url: string | null;
+  image_alt: string | null;
 }
 
 interface DealWithRedemptions extends Deal {
@@ -271,33 +273,50 @@ export default function BusinessDashboard() {
                   <p className="text-muted-foreground text-center py-8">No deals yet</p>
                 ) : (
                   <div className="space-y-3">
-                    {deals.map((deal) => (
-                      <Card key={deal.id}>
-                        <CardContent className="p-4">
-                          <div className="flex justify-between items-start">
-                            <div className="flex-1">
-                              <h3 className="font-semibold">{deal.title}</h3>
-                              <p className="text-sm text-muted-foreground">{deal.category}</p>
-                              <p className="text-xs text-muted-foreground mt-1">
-                                {deal.redemption_count} redemption{deal.redemption_count !== 1 ? 's' : ''}
-                              </p>
-                            </div>
-                            <div className="flex gap-2 items-center">
-                              {deal.is_boosted && deal.boost_expires_at && new Date(deal.boost_expires_at) > new Date() && (
-                                <Badge variant="secondary">Boosted</Badge>
+                    {deals.map((deal) => {
+                      const isBoosted = deal.is_boosted && deal.boost_expires_at && new Date(deal.boost_expires_at) > new Date();
+                      return (
+                        <Card key={deal.id}>
+                          <CardContent className="p-4">
+                            <div className="flex gap-3">
+                              {deal.image_url ? (
+                                <div className="w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 bg-muted">
+                                  <img
+                                    src={deal.image_url}
+                                    alt={deal.image_alt || deal.title}
+                                    className="w-full h-full object-cover"
+                                  />
+                                </div>
+                              ) : (
+                                <div className="w-16 h-16 rounded-lg flex-shrink-0 bg-muted flex items-center justify-center">
+                                  <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                                </div>
                               )}
-                              <Button
-                                size="sm"
-                                onClick={() => handleBoostDeal(deal.id)}
-                              >
-                                <Zap className="h-4 w-4 mr-1" />
-                                Boost for 24h
-                              </Button>
+                              <div className="flex-1 min-w-0 space-y-2">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex-1 min-w-0">
+                                    <h3 className="font-semibold truncate">{deal.title}</h3>
+                                    <p className="text-sm text-muted-foreground">{deal.category}</p>
+                                    <p className="text-xs text-muted-foreground mt-1">
+                                      {deal.redemption_count} redemption{deal.redemption_count !== 1 ? 's' : ''}
+                                    </p>
+                                  </div>
+                                  {isBoosted && <Badge variant="secondary">Boosted</Badge>}
+                                </div>
+                                <Button
+                                  size="sm"
+                                  onClick={() => handleBoostDeal(deal.id)}
+                                  disabled={isBoosted}
+                                >
+                                  <Zap className="h-4 w-4 mr-1" />
+                                  {isBoosted ? "Already Boosted" : "Boost for 24h"}
+                                </Button>
+                              </div>
                             </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>

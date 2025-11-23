@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { BottomNav } from "@/components/student/BottomNav";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Heart, Bell } from "lucide-react";
+import { Heart, Bell, Utensils, Sparkles, ShoppingBag, Scissors, Laptop, Plane } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface Deal {
@@ -13,11 +13,32 @@ interface Deal {
   category: string;
   is_boosted: boolean;
   boost_expires_at: string | null;
+  image_url: string | null;
+  image_alt: string | null;
   business: {
     name: string;
     postcode_prefix: string | null;
   };
 }
+
+const getCategoryIcon = (category: string) => {
+  switch (category) {
+    case "Food":
+      return Utensils;
+    case "Entertainment":
+      return Sparkles;
+    case "Groceries":
+      return ShoppingBag;
+    case "Hair & Beauty":
+      return Scissors;
+    case "Tech":
+      return Laptop;
+    case "Travel":
+      return Plane;
+    default:
+      return ShoppingBag;
+  }
+};
 
 export default function StudentHome() {
   const [deals, setDeals] = useState<Deal[]>([]);
@@ -194,16 +215,32 @@ export default function StudentHome() {
           <div className="space-y-3">
             <h2 className="text-lg font-semibold">Featured Deals</h2>
             <div className="flex gap-4 overflow-x-auto pb-2 snap-x">
-              {boostedDeals.map((deal) => (
-                <Card key={deal.id} className="min-w-[280px] snap-start bg-gradient-to-br from-primary/10 to-primary/5">
-                  <CardContent className="p-4">
-                    <Badge className="mb-2">Boosted</Badge>
-                    <h3 className="font-semibold text-lg">{deal.title}</h3>
-                    <p className="text-sm text-muted-foreground mb-1">{deal.business?.name}</p>
-                    <p className="text-sm">{deal.description}</p>
-                  </CardContent>
-                </Card>
-              ))}
+              {boostedDeals.map((deal) => {
+                const CategoryIcon = getCategoryIcon(deal.category);
+                return (
+                  <Card key={deal.id} className="min-w-[280px] snap-start overflow-hidden bg-gradient-to-br from-primary/10 to-primary/5">
+                    {deal.image_url ? (
+                      <div className="aspect-video w-full bg-muted">
+                        <img
+                          src={deal.image_url}
+                          alt={deal.image_alt || deal.title}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <div className="aspect-video w-full bg-gradient-to-br from-primary/20 to-primary/10 flex items-center justify-center">
+                        <CategoryIcon className="h-16 w-16 text-primary/40" />
+                      </div>
+                    )}
+                    <CardContent className="p-4">
+                      <Badge className="mb-2">Boosted</Badge>
+                      <h3 className="font-semibold text-lg">{deal.title}</h3>
+                      <p className="text-sm text-muted-foreground mb-1">{deal.business?.name}</p>
+                      <p className="text-sm line-clamp-2">{deal.description}</p>
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           </div>
         )}
@@ -236,22 +273,42 @@ export default function StudentHome() {
               <div key={category} className="space-y-3">
                 <h2 className="text-lg font-semibold">{category}</h2>
                 <div className="grid gap-3">
-                  {categoryDeals.map((deal) => (
-                    <Card key={deal.id}>
-                      <CardContent className="p-4">
-                        <div className="flex justify-between items-start">
-                          <div className="flex-1">
-                            <h3 className="font-semibold">{deal.business?.name}</h3>
-                            <p className="text-sm font-medium text-primary">{deal.title}</p>
-                            <p className="text-sm text-muted-foreground mt-1">{deal.description}</p>
+                  {categoryDeals.map((deal) => {
+                    const CategoryIcon = getCategoryIcon(deal.category);
+                    return (
+                      <Card key={deal.id} className="overflow-hidden">
+                        <CardContent className="p-4">
+                          <div className="flex gap-3">
+                            {deal.image_url ? (
+                              <div className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0 bg-muted">
+                                <img
+                                  src={deal.image_url}
+                                  alt={deal.image_alt || deal.title}
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                            ) : (
+                              <div className="w-20 h-20 rounded-lg flex-shrink-0 bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
+                                <CategoryIcon className="h-8 w-8 text-primary/40" />
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex justify-between items-start">
+                                <div className="flex-1 min-w-0">
+                                  <h3 className="font-semibold truncate">{deal.business?.name}</h3>
+                                  <p className="text-sm font-medium text-primary">{deal.title}</p>
+                                  <p className="text-sm text-muted-foreground mt-1 line-clamp-2">{deal.description}</p>
+                                </div>
+                                <Badge variant="secondary" className="ml-2 flex-shrink-0">
+                                  Student
+                                </Badge>
+                              </div>
+                            </div>
                           </div>
-                          <Badge variant="secondary" className="ml-2">
-                            Student
-                          </Badge>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
                 </div>
               </div>
             )
