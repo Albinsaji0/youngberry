@@ -108,6 +108,16 @@ export default function Login() {
             <span className="mx-2 text-muted-foreground">•</span>
             <span className="text-muted-foreground cursor-not-allowed">Forgot password?</span>
           </div>
+          
+          {/* TESTING ONLY: Remove before production */}
+          <div className="mt-6 pt-4 border-t border-border">
+            <p className="text-xs text-muted-foreground text-center mb-2">Admin testing</p>
+            <Link to="/signup/admin">
+              <Button variant="outline" size="sm" className="w-full text-xs">
+                Create admin account (testing only)
+              </Button>
+            </Link>
+          </div>
         </CardContent>
       </Card>
     </div>
