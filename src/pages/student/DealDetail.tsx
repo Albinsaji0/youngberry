@@ -5,11 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, MapPin, Sparkles, CheckCircle, AlertTriangle, Flag } from "lucide-react";
+import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 interface Deal {
@@ -22,10 +19,12 @@ interface Deal {
   is_boosted: boolean;
   boost_expires_at: string | null;
   business: {
+    id: string;
     name: string;
     address: string | null;
     city: string | null;
     postcode: string | null;
+    postcode_area: string | null;
   };
 }
 
@@ -34,17 +33,13 @@ export default function DealDetail() {
   const navigate = useNavigate();
   const [deal, setDeal] = useState<Deal | null>(null);
   const [loading, setLoading] = useState(true);
-  const [redeeming, setRedeeming] = useState(false);
-  const [redeemed, setRedeemed] = useState(false);
-  const [lastRedemption, setLastRedemption] = useState<Date | null>(null);
-  const [reportReason, setReportReason] = useState("");
-  const [reportDetails, setReportDetails] = useState("");
-  const [reportDialogOpen, setReportDialogOpen] = useState(false);
-  const [submittingReport, setSubmittingReport] = useState(false);
+  const [scanDialogOpen, setScanDialogOpen] = useState(false);
+  const [codeDialogOpen, setCodeDialogOpen] = useState(false);
+  const [generatedCode, setGeneratedCode] = useState("");
+  const [codeCopied, setCodeCopied] = useState(false);
 
   useEffect(() => {
     fetchDeal();
-    checkRedemptionStatus();
   }, [id]);
 
   const fetchDeal = async () => {
@@ -54,10 +49,12 @@ export default function DealDetail() {
         .select(`
           *,
           business:business_id (
+            id,
             name,
             address,
             city,
-            postcode
+            postcode,
+            postcode_area
           )
         `)
         .eq("id", id)
@@ -77,148 +74,38 @@ export default function DealDetail() {
     }
   };
 
-  const checkRedemptionStatus = async () => {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data, error } = await supabase
-        .from("redemption")
-        .select("redeemed_at")
-        .eq("deal_id", id)
-        .eq("student_user_id", user.id)
-        .order("redeemed_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (error) throw error;
-
-      if (data) {
-        const redemptionDate = new Date(data.redeemed_at);
-        setLastRedemption(redemptionDate);
-        
-        // Check if redeemed in the last 24 hours
-        const hoursSinceRedemption = (Date.now() - redemptionDate.getTime()) / (1000 * 60 * 60);
-        if (hoursSinceRedemption < 24) {
-          setRedeemed(true);
-        }
-      }
-    } catch (error) {
-      console.error("Error checking redemption status:", error);
-    }
+  const handleGenerateCode = () => {
+    // Generate a random test code
+    const code = `YB-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    setGeneratedCode(code);
+    setCodeDialogOpen(true);
   };
 
-  const handleRedeem = async () => {
-    if (!deal) return;
-
-    setRedeeming(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        toast({
-          title: "Error",
-          description: "You must be logged in to redeem deals.",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      const { error } = await supabase.from("redemption").insert({
-        deal_id: deal.id,
-        student_user_id: user.id,
-        business_id: deal.business.name,
-      });
-
-      if (error) throw error;
-
-      setRedeemed(true);
-      setLastRedemption(new Date());
-      toast({
-        title: "Deal Redeemed!",
-        description: "Show this screen to the staff to claim your discount.",
-      });
-    } catch (error) {
-      console.error("Error redeeming deal:", error);
-      toast({
-        title: "Error",
-        description: "Couldn't redeem deal. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setRedeeming(false);
-    }
+  const handleCopyCode = () => {
+    navigator.clipboard.writeText(generatedCode);
+    setCodeCopied(true);
+    toast({
+      title: "Code copied",
+      description: "Code has been copied to clipboard",
+    });
+    setTimeout(() => setCodeCopied(false), 2000);
   };
 
-  const handleSubmitReport = async () => {
-    if (!deal || !reportReason) {
-      toast({
-        title: "Error",
-        description: "Please select a reason for reporting.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setSubmittingReport(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        toast({
-          title: "Error",
-          description: "You must be logged in to report a deal.",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      const { error } = await supabase.from("deal_report").insert({
-        deal_id: deal.id,
-        student_user_id: user.id,
-        business_id: deal.business.name,
-        reason: reportReason,
-        details: reportDetails || null,
-        status: "open",
-      });
-
-      if (error) {
-        if (error.code === "23505") {
-          toast({
-            title: "Already Reported",
-            description: "You've already reported this deal. Our team will review it soon.",
-            variant: "destructive",
-          });
-          return;
-        }
-        throw error;
-      }
-
-      toast({
-        title: "Report Submitted",
-        description: "Thanks for letting us know. Our team will review this.",
-      });
-
-      setReportDialogOpen(false);
-      setReportReason("");
-      setReportDetails("");
-    } catch (error) {
-      console.error("Error submitting report:", error);
-      toast({
-        title: "Error",
-        description: "Couldn't submit report. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setSubmittingReport(false);
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate("/student/home");
     }
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background pb-20">
-        <div className="max-w-2xl mx-auto px-4 py-6">
-          <div className="animate-pulse space-y-4">
+      <div className="min-h-screen bg-background">
+        <div className="animate-pulse">
+          <div className="h-64 bg-muted"></div>
+          <div className="max-w-2xl mx-auto px-4 py-6 space-y-4">
             <div className="h-8 bg-muted rounded w-3/4"></div>
-            <div className="h-64 bg-muted rounded"></div>
             <div className="h-32 bg-muted rounded"></div>
           </div>
         </div>
@@ -231,9 +118,9 @@ export default function DealDetail() {
     return (
       <div className="min-h-screen bg-background pb-20">
         <div className="max-w-2xl mx-auto px-4 py-6">
-          <Button variant="ghost" onClick={() => navigate("/student/home")} className="mb-4">
+          <Button variant="ghost" onClick={handleBack} className="mb-4">
             <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Home
+            Back
           </Button>
           <div className="text-center py-12">
             <p className="text-muted-foreground">Deal not found.</p>
@@ -247,178 +134,183 @@ export default function DealDetail() {
   const isBoosted = deal.is_boosted && (!deal.boost_expires_at || new Date(deal.boost_expires_at) > new Date());
 
   return (
-    <div className="min-h-screen bg-background pb-20">
-      <div className="max-w-2xl mx-auto px-4 py-6">
-        <Button variant="ghost" onClick={() => navigate("/student/home")} className="mb-4">
+    <div className="min-h-screen bg-background pb-32">
+      {/* Hero Image */}
+      <div className="relative h-64 overflow-hidden">
+        {deal.image_url ? (
+          <img
+            src={deal.image_url}
+            alt={deal.image_alt || deal.title}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5" />
+        )}
+        
+        {/* Back Button Overlay */}
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={handleBack}
+          className="absolute top-4 left-4 rounded-full shadow-lg"
+        >
           <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Home
+          Back
         </Button>
 
-        {/* Hero Section */}
-        <Card className="mb-6 overflow-hidden">
-          {deal.image_url && (
-            <div className="relative aspect-video overflow-hidden">
-              <img
-                src={deal.image_url}
-                alt={deal.image_alt || deal.title}
-                className="w-full h-full object-cover"
-              />
-              {isBoosted && (
-                <Badge className="absolute top-4 right-4 bg-primary">
-                  <Sparkles className="h-3 w-3 mr-1" />
-                  Boosted
-                </Badge>
+        {isBoosted && (
+          <Badge className="absolute top-4 right-4 bg-primary shadow-lg">
+            <Sparkles className="h-3 w-3 mr-1" />
+            Boosted
+          </Badge>
+        )}
+      </div>
+
+      {/* Content */}
+      <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
+        {/* Business Info */}
+        <div>
+          <h1 className="text-3xl font-bold mb-2">{deal.business.name}</h1>
+          <div className="flex items-start gap-2 text-muted-foreground mb-3">
+            <MapPin className="h-4 w-4 mt-1 flex-shrink-0" />
+            <div className="text-sm">
+              {deal.business.address && <div>{deal.business.address}</div>}
+              {deal.business.city && deal.business.postcode && (
+                <div>{deal.business.city}, {deal.business.postcode}</div>
               )}
             </div>
-          )}
-          <CardHeader>
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex-1">
-                <CardTitle className="text-2xl mb-2">{deal.title}</CardTitle>
-                <p className="text-lg text-muted-foreground mb-3">{deal.business.name}</p>
-                <Badge variant="secondary">{deal.category}</Badge>
-              </div>
-            </div>
-          </CardHeader>
-        </Card>
+          </div>
+          <Badge variant="secondary" className="mb-2">{deal.category}</Badge>
+        </div>
 
-        {/* Offer Details */}
-        <Card className="mb-6">
+        {/* Best Offer Card */}
+        <Card className="border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-background">
           <CardHeader>
-            <CardTitle>What's the offer?</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <Ticket className="h-5 w-5 text-primary" />
+              Best offer for you
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Select this offer and then scan to redeem
+            </p>
           </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground">{deal.description}</p>
+          <CardContent className="space-y-4">
+            <div>
+              <h2 className="text-2xl font-bold mb-2">{deal.title}</h2>
+              <p className="text-muted-foreground">{deal.description}</p>
+            </div>
+            <Badge variant="outline" className="border-primary/50">
+              Ongoing offer
+            </Badge>
           </CardContent>
         </Card>
 
-        {/* Location */}
-        <Card className="mb-6">
+        {/* Generate Code Button */}
+        <Button
+          variant="outline"
+          onClick={handleGenerateCode}
+          className="w-full"
+        >
+          Generate code instead
+        </Button>
+
+        {/* Location Section */}
+        <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <MapPin className="h-5 w-5" />
-              Where?
+              Location
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <p className="font-semibold">{deal.business.name}</p>
-            {deal.business.address && <p className="text-sm text-muted-foreground">{deal.business.address}</p>}
-            {deal.business.city && deal.business.postcode && (
-              <p className="text-sm text-muted-foreground">
-                {deal.business.city}, {deal.business.postcode}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* How to Redeem */}
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle>How to redeem</CardTitle>
-          </CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">
-                1. Tap the "Redeem now" button below
-              </p>
-              <p className="text-sm text-muted-foreground">
-                2. Show the confirmation screen to staff at checkout
-              </p>
-              <p className="text-sm text-muted-foreground">
-                3. Enjoy your discount!
-              </p>
+            <div className="text-sm">
+              <p className="font-semibold mb-1">{deal.business.name}</p>
+              {deal.business.address && <p className="text-muted-foreground">{deal.business.address}</p>}
+              {deal.business.city && deal.business.postcode && (
+                <p className="text-muted-foreground">{deal.business.city}, {deal.business.postcode}</p>
+              )}
             </div>
 
-            <Separator />
-
-            {redeemed ? (
-              <div className="bg-primary/10 border border-primary/20 rounded-lg p-6 text-center space-y-3">
-                <CheckCircle className="h-12 w-12 text-primary mx-auto" />
-                <div>
-                  <h3 className="font-semibold text-lg mb-1">Deal Redeemed!</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Redeemed {lastRedemption && new Date(lastRedemption).toLocaleString()}
-                  </p>
-                  <p className="text-sm text-muted-foreground mt-2">
-                    Show this screen to staff – enjoy your discount!
-                  </p>
-                </div>
+            {/* Map Placeholder */}
+            <div className="h-48 bg-muted rounded-lg flex items-center justify-center">
+              <div className="text-center text-muted-foreground">
+                <MapPin className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                <p className="text-sm">Map preview coming soon</p>
               </div>
-            ) : lastRedemption ? (
-              <div className="space-y-3">
-                <div className="bg-muted/50 rounded-lg p-4 flex items-start gap-3">
-                  <AlertTriangle className="h-5 w-5 text-amber-500 mt-0.5" />
-                  <div className="text-sm">
-                    <p className="font-medium mb-1">Recently redeemed</p>
-                    <p className="text-muted-foreground">
-                      You last redeemed this deal {new Date(lastRedemption).toLocaleString()}
-                    </p>
-                  </div>
-                </div>
-                <Button onClick={handleRedeem} disabled={redeeming} className="w-full" size="lg">
-                  {redeeming ? "Redeeming..." : "Redeem Again"}
-                </Button>
-              </div>
-            ) : (
-              <Button onClick={handleRedeem} disabled={redeeming} className="w-full" size="lg">
-                {redeeming ? "Redeeming..." : "Redeem Now"}
-              </Button>
-            )}
+            </div>
           </CardContent>
         </Card>
-
-        {/* Report Problem */}
-        <Dialog open={reportDialogOpen} onOpenChange={setReportDialogOpen}>
-          <DialogTrigger asChild>
-            <Button variant="outline" className="w-full">
-              <Flag className="h-4 w-4 mr-2" />
-              Report a problem with this deal
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Report a problem</DialogTitle>
-              <DialogDescription>
-                Let us know if something's wrong with this deal. We'll review it and take action if needed.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4">
-              <div>
-                <label className="text-sm font-medium mb-2 block">Reason</label>
-                <Select value={reportReason} onValueChange={setReportReason}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a reason" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Merchant refused to honour the deal">
-                      Merchant refused to honour the deal
-                    </SelectItem>
-                    <SelectItem value="Deal details are incorrect">
-                      Deal details are incorrect
-                    </SelectItem>
-                    <SelectItem value="Location is wrong">
-                      Location is wrong
-                    </SelectItem>
-                    <SelectItem value="Other">Other</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-sm font-medium mb-2 block">Additional details (optional)</label>
-                <Textarea
-                  placeholder="Tell us more about the issue..."
-                  value={reportDetails}
-                  onChange={(e) => setReportDetails(e.target.value)}
-                  rows={4}
-                />
-              </div>
-              <Button onClick={handleSubmitReport} disabled={submittingReport || !reportReason} className="w-full">
-                {submittingReport ? "Submitting..." : "Submit Report"}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
       </div>
+
+      {/* Floating SCAN Button */}
+      <div className="fixed bottom-20 left-0 right-0 px-4 pb-4">
+        <div className="max-w-2xl mx-auto">
+          <Button
+            size="lg"
+            onClick={() => setScanDialogOpen(true)}
+            className="w-full h-14 rounded-full shadow-2xl text-lg font-semibold"
+          >
+            <QrCode className="h-5 w-5 mr-2" />
+            SCAN
+          </Button>
+        </div>
+      </div>
+
+      {/* Scan Dialog */}
+      <Dialog open={scanDialogOpen} onOpenChange={setScanDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Scan QR Code</DialogTitle>
+            <DialogDescription>
+              QR code scanning coming soon. For now, show your student ID to redeem this deal.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-8 text-center">
+            <QrCode className="h-24 w-24 mx-auto text-muted-foreground mb-4" />
+            <p className="text-sm text-muted-foreground">
+              This feature is being developed and will be available soon.
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Generate Code Dialog */}
+      <Dialog open={codeDialogOpen} onOpenChange={setCodeDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Your Code</DialogTitle>
+            <DialogDescription>
+              Show this code to staff or enter it on the merchant's website
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-6 space-y-4">
+            <div className="bg-muted rounded-lg p-6 text-center">
+              <p className="text-3xl font-mono font-bold tracking-wider">{generatedCode}</p>
+            </div>
+            <Button
+              variant="outline"
+              onClick={handleCopyCode}
+              className="w-full"
+            >
+              {codeCopied ? (
+                <>
+                  <Check className="h-4 w-4 mr-2" />
+                  Copied!
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4 mr-2" />
+                  Copy Code
+                </>
+              )}
+            </Button>
+            <p className="text-xs text-muted-foreground text-center">
+              Note: This is a test code for development. Real codes will be implemented soon.
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <BottomNav />
     </div>
   );
