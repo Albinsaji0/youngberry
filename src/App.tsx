@@ -12,11 +12,13 @@ import StudentCategories from "./pages/student/Categories";
 import StudentMapView from "./pages/student/MapView";
 import StudentIDPage from "./pages/student/IDPage";
 import StudentSettings from "./pages/student/Settings";
+import DealDetail from "./pages/student/DealDetail";
 import BusinessDashboard from "./pages/business/Dashboard";
 import NewDeal from "./pages/business/NewDeal";
 import AdminDashboard from "./pages/admin/Dashboard";
 import AdminBusinesses from "./pages/admin/Businesses";
 import NewBusiness from "./pages/admin/NewBusiness";
+import AdminReports from "./pages/admin/Reports";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -35,6 +37,7 @@ const App = () => (
             <Route path="/signup/admin" element={<AdminSignup />} />
           
           <Route path="/student/home" element={<ProtectedRoute allowedRoles={["student"]}><StudentHome /></ProtectedRoute>} />
+          <Route path="/student/deals/:id" element={<ProtectedRoute allowedRoles={["student"]}><DealDetail /></ProtectedRoute>} />
           <Route path="/student/categories" element={<ProtectedRoute allowedRoles={["student"]}><StudentCategories /></ProtectedRoute>} />
           <Route path="/student/map" element={<ProtectedRoute allowedRoles={["student"]}><StudentMapView /></ProtectedRoute>} />
           <Route path="/student/id" element={<ProtectedRoute allowedRoles={["student"]}><StudentIDPage /></ProtectedRoute>} />
@@ -46,6 +49,7 @@ const App = () => (
           <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboard /></ProtectedRoute>} />
           <Route path="/admin/businesses" element={<ProtectedRoute allowedRoles={["admin"]}><AdminBusinesses /></ProtectedRoute>} />
           <Route path="/admin/businesses/new" element={<ProtectedRoute allowedRoles={["admin"]}><NewBusiness /></ProtectedRoute>} />
+          <Route path="/admin/reports" element={<ProtectedRoute allowedRoles={["admin"]}><AdminReports /></ProtectedRoute>} />
           
           <Route path="*" element={<NotFound />} />
         </Routes>

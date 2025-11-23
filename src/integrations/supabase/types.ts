@@ -157,6 +157,57 @@ export type Database = {
           },
         ]
       }
+      deal_report: {
+        Row: {
+          business_id: string
+          created_at: string
+          deal_id: string
+          details: string | null
+          id: string
+          reason: string
+          status: string
+          student_user_id: string
+          updated_at: string
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          deal_id: string
+          details?: string | null
+          id?: string
+          reason: string
+          status?: string
+          student_user_id: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          deal_id?: string
+          details?: string | null
+          id?: string
+          reason?: string
+          status?: string
+          student_user_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deal_report_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "business"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_report_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
