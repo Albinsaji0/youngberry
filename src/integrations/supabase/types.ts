@@ -25,6 +25,7 @@ export type Database = {
           name: string
           owner_user_id: string
           postcode: string | null
+          postcode_prefix: string | null
           updated_at: string
         }
         Insert: {
@@ -37,6 +38,7 @@ export type Database = {
           name: string
           owner_user_id: string
           postcode?: string | null
+          postcode_prefix?: string | null
           updated_at?: string
         }
         Update: {
@@ -49,6 +51,7 @@ export type Database = {
           name?: string
           owner_user_id?: string
           postcode?: string | null
+          postcode_prefix?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -117,6 +120,48 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      redemption: {
+        Row: {
+          business_id: string
+          created_at: string
+          deal_id: string
+          id: string
+          redeemed_at: string
+          student_user_id: string
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          deal_id: string
+          id?: string
+          redeemed_at?: string
+          student_user_id: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          deal_id?: string
+          id?: string
+          redeemed_at?: string
+          student_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "redemption_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "business"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "redemption_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deal"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
