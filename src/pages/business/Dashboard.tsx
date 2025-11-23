@@ -39,59 +39,112 @@ export default function BusinessDashboard() {
   }, []);
 
   const ensureBusinessAndLoadData = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
+    try {
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
 
-    // Check if business exists
-    let { data: businessData } = await supabase
-      .from("business")
-      .select("*")
-      .eq("owner_user_id", user.id)
-      .maybeSingle();
-
-    // Auto-create business if it doesn't exist
-    if (!businessData) {
-      const { data: newBusiness, error } = await supabase
-        .from("business")
-        .insert({
-          owner_user_id: user.id,
-          name: "My Business",
-          address: "",
-          city: "",
-          postcode: "",
-          postcode_prefix: "",
-        })
-        .select()
-        .single();
-
-      if (error) {
+      if (userError) {
+        console.error("Failed to load authenticated user for business dashboard:", userError);
         toast({
           variant: "destructive",
-          title: "Failed to create business profile",
-          description: error.message,
+          title: "Authentication error",
+          description: userError.message || "Please log in again to manage your business.",
         });
         return;
       }
-      businessData = newBusiness;
-    }
 
-    setBusiness(businessData);
+      if (!user) {
+        toast({
+          variant: "destructive",
+          title: "Not signed in",
+          description: "Please log in again to access the business dashboard.",
+        });
+        navigate("/login");
+        return;
+      }
 
-    // Load deals with redemption counts
-    const { data: dealsData } = await supabase
-      .from("deal")
-      .select(`
+      // Check if business exists
+      let { data: businessData, error: businessError } = await supabase
+        .from("business")
+        .select("*")
+        .eq("owner_user_id", user.id)
+        .maybeSingle();
+
+      if (businessError) {
+        console.error("Failed to load business profile:", businessError);
+        toast({
+          variant: "destructive",
+          title: "Failed to load business profile",
+          description: businessError.message || "Please try again.",
+        });
+        return;
+      }
+
+      // Auto-create business if it doesn't exist
+      if (!businessData) {
+        const { data: newBusiness, error: createError } = await supabase
+          .from("business")
+          .insert({
+            owner_user_id: user.id,
+            name: "My Business",
+            address: "",
+            city: "",
+            postcode: "",
+            postcode_prefix: "",
+          })
+          .select()
+          .single();
+
+        if (createError) {
+          console.error("Failed to auto-create business profile:", createError);
+          toast({
+            variant: "destructive",
+            title: "Failed to create business profile",
+            description: createError.message || "Please try again.",
+          });
+          return;
+        }
+        businessData = newBusiness;
+      }
+
+      setBusiness(businessData);
+
+      // Load deals with redemption counts
+      const { data: dealsData, error: dealsError } = await supabase
+        .from("deal")
+        .select(`
         *,
         redemption(count)
       `)
-      .eq("business_id", businessData.id);
+        .eq("business_id", businessData.id);
 
-    if (dealsData) {
-      const dealsWithCounts = dealsData.map(deal => ({
-        ...deal,
-        redemption_count: deal.redemption?.[0]?.count || 0
-      }));
-      setDeals(dealsWithCounts as any);
+      if (dealsError) {
+        console.error("Failed to load deals for business dashboard:", dealsError);
+        toast({
+          variant: "destructive",
+          title: "Failed to load deals",
+          description: dealsError.message || "Please try again.",
+        });
+        setDeals([]);
+        return;
+      }
+
+      if (dealsData) {
+        const dealsWithCounts = dealsData.map((deal: any) => ({
+          ...deal,
+          redemption_count: deal.redemption?.[0]?.count || 0,
+        }));
+        setDeals(dealsWithCounts);
+      }
+    } catch (err: any) {
+      console.error("Unexpected error loading business dashboard:", err);
+      toast({
+        variant: "destructive",
+        title: "Unexpected error",
+        description: "Something went wrong while loading your business dashboard. Please try again.",
+      });
     }
   };
 

@@ -4,6 +4,7 @@ import { BottomNav } from "@/components/student/BottomNav";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Heart, Bell } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 interface Deal {
   id: string;
@@ -22,7 +23,7 @@ export default function StudentHome() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [areas, setAreas] = useState<string[]>([]);
   const [selectedArea, setSelectedArea] = useState<string>("");
-
+  const { toast } = useToast();
   const categories = ["Food", "Entertainment", "Groceries", "Hair & Beauty", "Tech", "Travel"];
 
   useEffect(() => {
@@ -34,28 +35,48 @@ export default function StudentHome() {
   }, [selectedArea]);
 
   const loadAreasAndDeals = async () => {
-    // Load distinct areas
-    const { data: businessData } = await supabase
-      .from("business")
-      .select("postcode_prefix")
-      .not("postcode_prefix", "is", null)
-      .neq("postcode_prefix", "");
+    try {
+      // Load distinct areas
+      const { data: businessData, error } = await supabase
+        .from("business")
+        .select("postcode_prefix")
+        .not("postcode_prefix", "is", null)
+        .neq("postcode_prefix", "");
 
-    if (businessData) {
-      const uniqueAreas = [...new Set(businessData.map(b => b.postcode_prefix).filter(Boolean))] as string[];
-      setAreas(uniqueAreas);
-      if (uniqueAreas.length > 0 && !selectedArea) {
-        setSelectedArea(uniqueAreas[0]);
+      if (error) {
+        console.error("Failed to load areas:", error);
+        toast({
+          variant: "destructive",
+          title: "Failed to load areas",
+          description: error.message || "Please try again.",
+        });
+        return;
       }
-    }
 
-    loadDeals();
+      if (businessData) {
+        const uniqueAreas = [...new Set(businessData.map((b) => b.postcode_prefix).filter(Boolean))] as string[];
+        setAreas(uniqueAreas);
+        if (uniqueAreas.length > 0 && !selectedArea) {
+          setSelectedArea(uniqueAreas[0]);
+        }
+      }
+
+      await loadDeals();
+    } catch (err: any) {
+      console.error("Unexpected error while loading areas and deals:", err);
+      toast({
+        variant: "destructive",
+        title: "Error loading deals",
+        description: "Something went wrong while loading nearby deals. Please try again.",
+      });
+    }
   };
 
   const loadDeals = async () => {
-    let query = supabase
-      .from("deal")
-      .select(`
+    try {
+      let query = supabase
+        .from("deal")
+        .select(`
         *,
         business:business_id (
           name,
@@ -63,23 +84,54 @@ export default function StudentHome() {
         )
       `);
 
-    // Filter by area if one is selected
-    if (selectedArea) {
-      const { data: businessesInArea } = await supabase
-        .from("business")
-        .select("id")
-        .eq("postcode_prefix", selectedArea);
+      // Filter by area if one is selected
+      if (selectedArea) {
+        const { data: businessesInArea, error: areaError } = await supabase
+          .from("business")
+          .select("id")
+          .eq("postcode_prefix", selectedArea);
 
-      if (businessesInArea) {
-        const businessIds = businessesInArea.map(b => b.id);
-        query = query.in("business_id", businessIds);
+        if (areaError) {
+          console.error("Failed to load businesses for area:", areaError);
+          toast({
+            variant: "destructive",
+            title: "Failed to load deals",
+            description: areaError.message || "Please try again.",
+          });
+          return;
+        }
+
+        if (businessesInArea) {
+          const businessIds = businessesInArea.map((b) => b.id);
+          if (businessIds.length === 0) {
+            setDeals([]);
+            return;
+          }
+          query = query.in("business_id", businessIds);
+        }
       }
-    }
 
-    const { data } = await query;
+      const { data, error } = await query;
 
-    if (data) {
-      setDeals(data as any);
+      if (error) {
+        console.error("Failed to load deals:", error);
+        toast({
+          variant: "destructive",
+          title: "Failed to load deals",
+          description: error.message || "Please try again.",
+        });
+        setDeals([]);
+        return;
+      }
+
+      setDeals((data || []) as any);
+    } catch (err: any) {
+      console.error("Unexpected error while loading deals:", err);
+      toast({
+        variant: "destructive",
+        title: "Error loading deals",
+        description: "Something went wrong while loading deals. Please try again.",
+      });
     }
   };
 
