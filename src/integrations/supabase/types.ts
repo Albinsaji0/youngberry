@@ -65,6 +65,8 @@ export type Database = {
       business: {
         Row: {
           address: string | null
+          avg_discount_percent: number | null
+          avg_ticket_value: number | null
           boost_credits: number
           category: string | null
           city: string | null
@@ -85,6 +87,8 @@ export type Database = {
         }
         Insert: {
           address?: string | null
+          avg_discount_percent?: number | null
+          avg_ticket_value?: number | null
           boost_credits?: number
           category?: string | null
           city?: string | null
@@ -105,6 +109,8 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          avg_discount_percent?: number | null
+          avg_ticket_value?: number | null
           boost_credits?: number
           category?: string | null
           city?: string | null
