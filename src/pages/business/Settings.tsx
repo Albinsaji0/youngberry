@@ -21,6 +21,8 @@ interface Business {
   website_url: string | null;
   latitude: number | null;
   longitude: number | null;
+  avg_ticket_value: number | null;
+  avg_discount_percent: number | null;
 }
 
 const CATEGORIES = [
@@ -140,6 +142,8 @@ export default function BusinessSettings() {
           website_url: business.website_url,
           latitude: business.latitude,
           longitude: business.longitude,
+          avg_ticket_value: business.avg_ticket_value,
+          avg_discount_percent: business.avg_discount_percent,
         })
         .eq("id", business.id);
 
@@ -326,6 +330,49 @@ export default function BusinessSettings() {
               {((business.latitude && !business.longitude) || (!business.latitude && business.longitude)) && (
                 <p className="text-sm text-amber-600">Both latitude and longitude should be filled in together</p>
               )}
+            </div>
+
+            {/* ROI Settings */}
+            <div className="space-y-3 pt-4 border-t">
+              <div>
+                <Label className="text-base font-semibold">ROI Metrics</Label>
+                <p className="text-sm text-muted-foreground">
+                  Used to estimate your revenue and student savings in the Insights dashboard
+                </p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="avg_ticket_value">Average spend per Youngberry student (£)</Label>
+                  <Input
+                    id="avg_ticket_value"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={business.avg_ticket_value ?? ""}
+                    onChange={(e) => setBusiness({ ...business, avg_ticket_value: e.target.value ? parseFloat(e.target.value) : null })}
+                    placeholder="15.00"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Average amount a student spends per visit
+                  </p>
+                </div>
+                <div>
+                  <Label htmlFor="avg_discount_percent">Typical discount for Youngberry students (%)</Label>
+                  <Input
+                    id="avg_discount_percent"
+                    type="number"
+                    step="1"
+                    min="0"
+                    max="100"
+                    value={business.avg_discount_percent ?? ""}
+                    onChange={(e) => setBusiness({ ...business, avg_discount_percent: e.target.value ? parseFloat(e.target.value) : null })}
+                    placeholder="10"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Percentage discount you typically offer
+                  </p>
+                </div>
+              </div>
             </div>
 
             <Button onClick={handleSave} disabled={saving}>
