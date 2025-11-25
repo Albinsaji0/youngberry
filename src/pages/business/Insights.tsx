@@ -7,6 +7,7 @@ import { TrendingUp, Users, Zap, Target, DollarSign, PoundSterling, PercentIcon,
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { DealCalculator } from "@/components/business/DealCalculator";
 
 interface Business {
   id: string;
@@ -507,6 +508,9 @@ export default function BusinessInsights() {
           )}
         </CardContent>
       </Card>
+
+      {/* Deal Calculator */}
+      <DealCalculator />
     </div>
   );
 }
