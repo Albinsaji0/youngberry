@@ -3,13 +3,15 @@ import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, CarouselApi } from "@/components/ui/carousel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { MapPin, Utensils, Tv, ShoppingCart, Scissors, Smartphone, Plane, Dumbbell, GraduationCap, Sparkles, Search } from "lucide-react";
+import { MapPin, Utensils, Tv, ShoppingCart, Scissors, Smartphone, Plane, Dumbbell, GraduationCap, Sparkles, Search, Navigation } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import Autoplay from "embla-carousel-autoplay";
+import { haversineDistanceMeters, formatDistance } from "@/lib/utils";
 
 interface Deal {
   id: string;
@@ -22,6 +24,9 @@ interface Deal {
   image_alt: string | null;
   businessName: string;
   postcode: string;
+  latitude: number | null;
+  longitude: number | null;
+  _distanceMeters?: number | null;
 }
 
 const getCategoryIcon = (category: string) => {
@@ -57,6 +62,15 @@ export default function StudentHome() {
   const [loading, setLoading] = useState(true);
   const [api, setApi] = useState<CarouselApi>();
   const [current, setCurrent] = useState(0);
+  
+  // Location and radius state
+  const [studentLocation, setStudentLocation] = useState<{
+    latitude: number;
+    longitude: number;
+    source: "gps" | "manual";
+  } | null>(null);
+  const [radiusMeters, setRadiusMeters] = useState<number>(1000); // Default 1km
+  const [locationLoading, setLocationLoading] = useState(false);
 
   const categories = [
     "Food & Restaurants",
@@ -75,7 +89,7 @@ export default function StudentHome() {
 
   useEffect(() => {
     fetchDeals();
-  }, [selectedArea]);
+  }, [selectedArea, studentLocation, radiusMeters]);
 
   useEffect(() => {
     if (!api) {
@@ -115,7 +129,9 @@ export default function StudentHome() {
           business:business_id (
             name,
             postcode_prefix,
-            postcode
+            postcode,
+            latitude,
+            longitude
           )
         `);
 
@@ -135,7 +151,7 @@ export default function StudentHome() {
 
       if (error) throw error;
 
-      const transformedDeals = (data || []).map((deal: any) => ({
+      let transformedDeals: Deal[] = (data || []).map((deal: any) => ({
         id: deal.id,
         title: deal.title,
         description: deal.description,
@@ -146,7 +162,37 @@ export default function StudentHome() {
         image_alt: deal.image_alt,
         businessName: deal.business?.name || "",
         postcode: deal.business?.postcode_prefix || deal.business?.postcode || "",
+        latitude: deal.business?.latitude ?? null,
+        longitude: deal.business?.longitude ?? null,
       }));
+
+      // Calculate distances if student location is available
+      if (studentLocation) {
+        transformedDeals = transformedDeals.map((deal) => {
+          const distance = haversineDistanceMeters(
+            studentLocation.latitude,
+            studentLocation.longitude,
+            deal.latitude,
+            deal.longitude
+          );
+          return { ...deal, _distanceMeters: distance };
+        });
+
+        // Filter by radius
+        transformedDeals = transformedDeals.filter((deal) => {
+          if (deal._distanceMeters === null || deal._distanceMeters === undefined) return false; // Exclude deals without coordinates
+          return deal._distanceMeters <= radiusMeters;
+        });
+
+        // Sort by distance (nearest first)
+        transformedDeals.sort((a, b) => {
+          const distA = a._distanceMeters ?? Infinity;
+          const distB = b._distanceMeters ?? Infinity;
+          if (distA === Infinity) return 1;
+          if (distB === Infinity) return -1;
+          return distA - distB;
+        });
+      }
 
       setDeals(transformedDeals);
     } catch (error) {
@@ -159,6 +205,42 @@ export default function StudentHome() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleUseLocation = () => {
+    if (!navigator.geolocation) {
+      toast({
+        title: "Location not supported",
+        description: "Your browser doesn't support location services.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setLocationLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setStudentLocation({
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+          source: "gps",
+        });
+        setLocationLoading(false);
+        toast({
+          title: "Location set",
+          description: "Now showing deals near you.",
+        });
+      },
+      (error) => {
+        setLocationLoading(false);
+        toast({
+          title: "Couldn't get location",
+          description: "Please enable location or pick an area manually.",
+          variant: "destructive",
+        });
+        console.error("Geolocation error:", error);
+      }
+    );
   };
 
   // Filter logic
@@ -220,6 +302,56 @@ export default function StudentHome() {
       </div>
 
       <div className="max-w-2xl mx-auto px-4 py-6">
+        {/* Location and Radius Controls */}
+        <div className="mb-6 space-y-3">
+          <div className="flex gap-2 items-center">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleUseLocation}
+              disabled={locationLoading}
+              className="flex-1"
+            >
+              <Navigation className="h-4 w-4 mr-2" />
+              {locationLoading ? "Getting location..." : studentLocation ? "Location set" : "Use my location"}
+            </Button>
+            {studentLocation && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setStudentLocation(null)}
+              >
+                Clear
+              </Button>
+            )}
+          </div>
+
+          {studentLocation && (
+            <div className="flex gap-2 items-center">
+              <span className="text-sm text-muted-foreground whitespace-nowrap">Radius:</span>
+              <div className="flex gap-1 flex-1">
+                {[500, 1000, 2000, 5000].map((radius) => (
+                  <Button
+                    key={radius}
+                    variant={radiusMeters === radius ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setRadiusMeters(radius)}
+                    className="flex-1 text-xs"
+                  >
+                    {radius < 1000 ? `${radius}m` : `${radius / 1000}km`}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {studentLocation && (
+            <p className="text-xs text-muted-foreground">
+              Showing deals within {radiusMeters < 1000 ? `${radiusMeters}m` : `${radiusMeters / 1000}km`} of you.
+            </p>
+          )}
+        </div>
+
         {/* Search Bar */}
         <div className="relative mb-6">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
@@ -354,7 +486,12 @@ export default function StudentHome() {
 
         {!loading && regularDeals.length === 0 && boostedDeals.length === 0 && !searchQuery.trim() && deals.length === 0 && (
           <div className="text-center py-12 bg-muted/50 rounded-lg">
-            <p className="text-muted-foreground">No deals in your area yet – try another area or check back soon.</p>
+            <p className="text-muted-foreground">
+              {studentLocation 
+                ? `No deals within ${radiusMeters < 1000 ? `${radiusMeters}m` : `${radiusMeters / 1000}km`}. Try increasing your radius or choosing another area.`
+                : "No deals in your area yet – try another area or check back soon."
+              }
+            </p>
           </div>
         )}
 
@@ -394,6 +531,11 @@ export default function StudentHome() {
                         <h3 className="font-semibold mb-1">{deal.title}</h3>
                         <p className="text-sm text-muted-foreground mb-2">
                           {deal.businessName} • {deal.postcode}
+                          {deal._distanceMeters !== undefined && deal._distanceMeters !== null && (
+                            <span className="ml-2 text-primary font-medium">
+                              {formatDistance(deal._distanceMeters)}
+                            </span>
+                          )}
                         </p>
                         <p className="text-sm line-clamp-2">{deal.description}</p>
                       </CardContent>
