@@ -14,6 +14,8 @@ export default function NewBusiness() {
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [postcode, setPostcode] = useState("");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -49,6 +51,8 @@ export default function NewBusiness() {
         address,
         city,
         postcode,
+        latitude: latitude ? parseFloat(latitude) : null,
+        longitude: longitude ? parseFloat(longitude) : null,
       });
 
       if (businessError) throw businessError;
@@ -135,6 +139,37 @@ export default function NewBusiness() {
                     onChange={(e) => setPostcode(e.target.value)}
                   />
                 </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-base font-semibold">Location (for map & distance)</Label>
+                <p className="text-sm text-muted-foreground">Used to show deals to students near this shop</p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="latitude">Latitude</Label>
+                    <Input
+                      id="latitude"
+                      type="number"
+                      step="any"
+                      placeholder="51.5074"
+                      value={latitude}
+                      onChange={(e) => setLatitude(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="longitude">Longitude</Label>
+                    <Input
+                      id="longitude"
+                      type="number"
+                      step="any"
+                      placeholder="-0.1278"
+                      value={longitude}
+                      onChange={(e) => setLongitude(e.target.value)}
+                    />
+                  </div>
+                </div>
+                {(latitude && !longitude) || (!latitude && longitude) ? (
+                  <p className="text-sm text-amber-600">Both latitude and longitude should be filled in together</p>
+                ) : null}
               </div>
               <div className="flex gap-3">
                 <Button type="submit" disabled={loading}>
