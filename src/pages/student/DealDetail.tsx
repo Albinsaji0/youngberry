@@ -37,6 +37,8 @@ export default function DealDetail() {
   const [codeDialogOpen, setCodeDialogOpen] = useState(false);
   const [generatedCode, setGeneratedCode] = useState("");
   const [codeCopied, setCodeCopied] = useState(false);
+  const [hasRedeemed, setHasRedeemed] = useState(false);
+  const [isRedeeming, setIsRedeeming] = useState(false);
 
   useEffect(() => {
     fetchDeal();
@@ -89,6 +91,71 @@ export default function DealDetail() {
       description: "Code has been copied to clipboard",
     });
     setTimeout(() => setCodeCopied(false), 2000);
+  };
+
+  const handleTestRedemption = async () => {
+    if (isRedeeming || hasRedeemed) return;
+
+    setIsRedeeming(true);
+    try {
+      // Get current user
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      
+      if (userError || !user) {
+        toast({
+          title: "Not signed in",
+          description: "Please log in again to redeem this offer.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Get business_id from deal
+      const businessId = deal?.business?.id;
+      if (!businessId) {
+        toast({
+          title: "Error",
+          description: "Business information not available.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Insert redemption
+      const { error: redemptionError } = await supabase
+        .from("redemption")
+        .insert({
+          deal_id: deal.id,
+          business_id: businessId,
+          student_user_id: user.id,
+        });
+
+      if (redemptionError) {
+        console.error("Redemption error:", redemptionError);
+        toast({
+          title: "Could not redeem this offer",
+          description: redemptionError.message || "Please try again.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      // Success
+      setHasRedeemed(true);
+      toast({
+        title: "Offer redeemed",
+        description: "This redemption has been logged for testing. You can now check your stats and merchant ROI.",
+      });
+    } catch (error) {
+      console.error("Unexpected error during redemption:", error);
+      toast({
+        title: "Error",
+        description: "An unexpected error occurred.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsRedeeming(false);
+    }
   };
 
   const handleBack = () => {
@@ -205,14 +272,29 @@ export default function DealDetail() {
           </CardContent>
         </Card>
 
-        {/* Generate Code Button */}
-        <Button
-          variant="outline"
-          onClick={handleGenerateCode}
-          className="w-full"
-        >
-          Generate code instead
-        </Button>
+        {/* Action Buttons */}
+        <div className="space-y-3">
+          <Button
+            variant="outline"
+            onClick={handleGenerateCode}
+            className="w-full"
+          >
+            Generate code instead
+          </Button>
+          
+          {/* Test Redemption Button */}
+          <Button
+            variant="secondary"
+            onClick={handleTestRedemption}
+            disabled={hasRedeemed || isRedeeming}
+            className="w-full"
+          >
+            {hasRedeemed ? "Redeemed (testing)" : "Redeem this offer (testing)"}
+          </Button>
+          <p className="text-xs text-muted-foreground text-center">
+            For testing only – logs a redemption without scanning
+          </p>
+        </div>
 
         {/* Location Section */}
         <Card>
