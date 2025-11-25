@@ -19,6 +19,8 @@ interface Business {
   category: string | null;
   phone_number: string | null;
   website_url: string | null;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 const CATEGORIES = [
@@ -136,6 +138,8 @@ export default function BusinessSettings() {
           category: business.category,
           phone_number: business.phone_number,
           website_url: business.website_url,
+          latitude: business.latitude,
+          longitude: business.longitude,
         })
         .eq("id", business.id);
 
@@ -287,6 +291,41 @@ export default function BusinessSettings() {
                 onChange={(e) => setBusiness({ ...business, website_url: e.target.value })}
                 placeholder="https://www.example.com"
               />
+            </div>
+
+            {/* Location for map & distance */}
+            <div className="space-y-3">
+              <div>
+                <Label className="text-base font-semibold">Location Coordinates</Label>
+                <p className="text-sm text-muted-foreground">Used to show your deals to students near your shop</p>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="latitude">Latitude</Label>
+                  <Input
+                    id="latitude"
+                    type="number"
+                    step="any"
+                    value={business.latitude ?? ""}
+                    onChange={(e) => setBusiness({ ...business, latitude: e.target.value ? parseFloat(e.target.value) : null })}
+                    placeholder="51.5074"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="longitude">Longitude</Label>
+                  <Input
+                    id="longitude"
+                    type="number"
+                    step="any"
+                    value={business.longitude ?? ""}
+                    onChange={(e) => setBusiness({ ...business, longitude: e.target.value ? parseFloat(e.target.value) : null })}
+                    placeholder="-0.1278"
+                  />
+                </div>
+              </div>
+              {((business.latitude && !business.longitude) || (!business.latitude && business.longitude)) && (
+                <p className="text-sm text-amber-600">Both latitude and longitude should be filled in together</p>
+              )}
             </div>
 
             <Button onClick={handleSave} disabled={saving}>
