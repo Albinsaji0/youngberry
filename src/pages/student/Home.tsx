@@ -569,11 +569,11 @@ export default function StudentHome() {
                         <Link 
                           to={`/student/deals/${deal.id}`} 
                           key={deal.id} 
-                          className="flex-shrink-0 w-[250px] snap-start"
+                          className="flex-shrink-0 w-[210px] snap-start"
                         >
                           <Card className="transition-all hover:shadow-lg cursor-pointer h-full overflow-hidden flex flex-col">
                             {/* Fixed aspect ratio image area - always shown */}
-                            <div className="aspect-[4/3] w-full overflow-hidden bg-muted relative">
+                            <div className="aspect-[16/9] w-full overflow-hidden bg-muted relative">
                               {deal.image_url ? (
                                 <img
                                   src={deal.image_url}
