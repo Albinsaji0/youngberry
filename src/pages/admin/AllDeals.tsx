@@ -7,7 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Search, Pause, Play, Star, StarOff, Eye, ShoppingCart } from "lucide-react";
+import { Search, Pause, Play, Star, StarOff, Eye, ShoppingCart, ChevronLeft, ChevronRight } from "lucide-react";
+import { ListSkeleton } from "@/components/ui/list-skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type DealWithBusiness = {
   id: string;
@@ -34,6 +36,9 @@ export default function AdminAllDeals() {
   const [selectedDeal, setSelectedDeal] = useState<DealWithBusiness | null>(null);
   const [showPauseDialog, setShowPauseDialog] = useState(false);
   const [showFeatureDialog, setShowFeatureDialog] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [perPage] = useState(25);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -45,30 +50,39 @@ export default function AdminAllDeals() {
   }, [deals, categoryFilter, stateFilter, boostedFilter, searchQuery]);
 
   const loadDeals = async () => {
-    const { data, error } = await supabase
-      .from("deal")
-      .select(`
-        id,
-        title,
-        category,
-        state,
-        is_boosted,
-        is_featured,
-        view_count,
-        redemption_count,
-        business:business_id (
-          name,
-          postcode_area
-        )
-      `)
-      .order("created_at", { ascending: false });
+    setLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from("deal")
+        .select(`
+          id,
+          title,
+          category,
+          state,
+          is_boosted,
+          is_featured,
+          view_count,
+          redemption_count,
+          business:business_id (
+            name,
+            postcode_area
+          )
+        `)
+        .order("created_at", { ascending: false });
 
-    if (error) {
-      toast({ title: "Error loading deals", variant: "destructive" });
-      return;
+      if (error) throw error;
+
+      setDeals(data as any);
+    } catch (error) {
+      console.error("Error loading deals:", error);
+      toast({ 
+        title: "Error loading deals",
+        description: "Please try again",
+        variant: "destructive" 
+      });
+    } finally {
+      setLoading(false);
     }
-
-    setDeals(data as any);
   };
 
   const filterDeals = () => {
@@ -242,76 +256,118 @@ export default function AdminAllDeals() {
             <CardTitle>Deals ({filteredDeals.length})</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              {filteredDeals.map((deal) => (
-                <div key={deal.id} className="flex items-center justify-between p-4 border rounded-lg">
-                  <div className="flex-1 space-y-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium">{deal.title}</span>
-                      <Badge variant={getStateBadgeVariant(deal.state)}>
-                        {deal.state}
-                      </Badge>
-                      {deal.is_boosted && (
-                        <Badge variant="default">Boosted</Badge>
-                      )}
-                      {deal.is_featured && (
-                        <Badge variant="default" className="bg-yellow-500">
-                          <Star className="h-3 w-3 mr-1" />
-                          Featured
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="text-sm text-muted-foreground">
-                      <span>{deal.business.name}</span>
-                      <span className="mx-2">•</span>
-                      <span>{deal.category}</span>
-                      <span className="mx-2">•</span>
-                      <span>{deal.business.postcode_area}</span>
-                    </div>
-                    <div className="flex items-center gap-4 text-sm">
-                      <span className="flex items-center gap-1">
-                        <Eye className="h-4 w-4" />
-                        {deal.view_count} views
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <ShoppingCart className="h-4 w-4" />
-                        {deal.redemption_count} redemptions
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      variant={deal.state === "paused" ? "default" : "secondary"}
-                      size="sm"
-                      onClick={() => {
-                        setSelectedDeal(deal);
-                        setShowPauseDialog(true);
-                      }}
-                    >
-                      {deal.state === "paused" ? (
-                        <><Play className="h-4 w-4 mr-2" />Resume</>
-                      ) : (
-                        <><Pause className="h-4 w-4 mr-2" />Pause</>
-                      )}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setSelectedDeal(deal);
-                        setShowFeatureDialog(true);
-                      }}
-                    >
-                      {deal.is_featured ? (
-                        <><StarOff className="h-4 w-4 mr-2" />Unfeature</>
-                      ) : (
-                        <><Star className="h-4 w-4 mr-2" />Feature</>
-                      )}
-                    </Button>
-                  </div>
+            {loading ? (
+              <ListSkeleton count={5} showHeader={false} />
+            ) : filteredDeals.length === 0 ? (
+              <EmptyState
+                icon={<Eye className="h-16 w-16" />}
+                title="No deals found"
+                description="Try adjusting your filters or search query"
+              />
+            ) : (
+              <>
+                <div className="space-y-4">
+                  {filteredDeals
+                    .slice((page - 1) * perPage, page * perPage)
+                    .map((deal) => (
+                      <div key={deal.id} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="flex-1 space-y-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-medium">{deal.title}</span>
+                            <Badge variant={getStateBadgeVariant(deal.state)}>
+                              {deal.state}
+                            </Badge>
+                            {deal.is_boosted && (
+                              <Badge variant="default">Boosted</Badge>
+                            )}
+                            {deal.is_featured && (
+                              <Badge variant="default" className="bg-yellow-500">
+                                <Star className="h-3 w-3 mr-1" />
+                                Featured
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="text-sm text-muted-foreground">
+                            <span>{deal.business.name}</span>
+                            <span className="mx-2">•</span>
+                            <span>{deal.category}</span>
+                            <span className="mx-2">•</span>
+                            <span>{deal.business.postcode_area}</span>
+                          </div>
+                          <div className="flex items-center gap-4 text-sm">
+                            <span className="flex items-center gap-1">
+                              <Eye className="h-4 w-4" />
+                              {deal.view_count} views
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <ShoppingCart className="h-4 w-4" />
+                              {deal.redemption_count} redemptions
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            variant={deal.state === "paused" ? "default" : "secondary"}
+                            size="sm"
+                            onClick={() => {
+                              setSelectedDeal(deal);
+                              setShowPauseDialog(true);
+                            }}
+                          >
+                            {deal.state === "paused" ? (
+                              <><Play className="h-4 w-4 mr-2" />Resume</>
+                            ) : (
+                              <><Pause className="h-4 w-4 mr-2" />Pause</>
+                            )}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setSelectedDeal(deal);
+                              setShowFeatureDialog(true);
+                            }}
+                          >
+                            {deal.is_featured ? (
+                              <><StarOff className="h-4 w-4 mr-2" />Unfeature</>
+                            ) : (
+                              <><Star className="h-4 w-4 mr-2" />Feature</>
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
                 </div>
-              ))}
-            </div>
+                
+                {filteredDeals.length > perPage && (
+                  <div className="flex items-center justify-between mt-6 pt-4 border-t">
+                    <p className="text-sm text-muted-foreground">
+                      Showing {((page - 1) * perPage) + 1} to {Math.min(page * perPage, filteredDeals.length)} of {filteredDeals.length} deals
+                    </p>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setPage(p => Math.max(1, p - 1))}
+                        disabled={page === 1}
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                        Previous
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setPage(p => Math.min(Math.ceil(filteredDeals.length / perPage), p + 1))}
+                        disabled={page >= Math.ceil(filteredDeals.length / perPage)}
+                      >
+                        Next
+                        <ChevronRight className="h-4 w-4 ml-2" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </CardContent>
         </Card>
       </div>

@@ -65,6 +65,18 @@ export default function DealDetail() {
     fetchDeal();
     checkFavourite();
     checkRedemptionStatus();
+    
+    // Track deal view event
+    if (id) {
+      import("@/lib/eventTracking").then(({ trackEvent }) => {
+        trackEvent({
+          eventType: "deal_view",
+          entityType: "deal",
+          entityId: id,
+          metadata: { source: "detail_page" }
+        });
+      });
+    }
   }, [id]);
 
   const fetchDeal = async () => {
@@ -143,30 +155,42 @@ export default function DealDetail() {
       if (!user) return;
 
       if (isFavourite) {
-        await supabase
+        const { error } = await supabase
           .from("favourite")
           .delete()
           .eq("user_id", user.id)
           .eq("deal_id", id);
+
+        if (error) throw error;
+
         setIsFavourite(false);
         toast({ title: "Removed from favourites" });
       } else {
-        await supabase
+        const { error } = await supabase
           .from("favourite")
-          .insert({
-            user_id: user.id,
-            deal_id: id,
-            business_id: deal?.business?.id,
-          });
+          .insert({ user_id: user.id, deal_id: id });
+
+        if (error) throw error;
+
         setIsFavourite(true);
         toast({ title: "Added to favourites" });
+        
+        // Track favourite event
+        import("@/lib/eventTracking").then(({ trackEvent }) => {
+          trackEvent({
+            eventType: "deal_favourite",
+            entityType: "deal",
+            entityId: id,
+            metadata: { business_id: deal?.business.id }
+          });
+        });
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error toggling favourite:", error);
       toast({
-        title: "Error",
-        description: "Couldn't update favourites",
-        variant: "destructive",
+        title: "Error updating favourites",
+        description: "Please try again",
+        variant: "destructive"
       });
     }
   };
