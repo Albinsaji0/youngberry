@@ -6,8 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check } from "lucide-react";
+import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check, Heart, Clock, ChevronLeft, ChevronRight, AlertCircle } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import useEmblaCarousel from "embla-carousel-react";
 
 interface Deal {
   id: string;
@@ -15,11 +16,17 @@ interface Deal {
   description: string;
   category: string;
   image_url: string | null;
+  image_urls: string[] | null;
   image_alt: string | null;
   is_boosted: boolean;
   boost_expires_at: string | null;
   discount_percent: number | null;
   discount_amount: number | null;
+  average_order_value: number | null;
+  max_redemptions_per_student: number | null;
+  cooldown_days: number | null;
+  exclusions_text: string | null;
+  tags: string[] | null;
   start_date: string | null;
   end_date: string | null;
   days_of_week: number[] | null;
@@ -32,6 +39,9 @@ interface Deal {
     city: string | null;
     postcode: string | null;
     postcode_area: string | null;
+    opening_hours: any;
+    latitude: number | null;
+    longitude: number | null;
   };
 }
 
@@ -46,9 +56,15 @@ export default function DealDetail() {
   const [codeCopied, setCodeCopied] = useState(false);
   const [hasRedeemed, setHasRedeemed] = useState(false);
   const [isRedeeming, setIsRedeeming] = useState(false);
+  const [isFavourite, setIsFavourite] = useState(false);
+  const [redemptionCount, setRedemptionCount] = useState(0);
+  const [lastRedemptionDate, setLastRedemptionDate] = useState<Date | null>(null);
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   useEffect(() => {
     fetchDeal();
+    checkFavourite();
+    checkRedemptionStatus();
   }, [id]);
 
   const fetchDeal = async () => {
@@ -63,7 +79,10 @@ export default function DealDetail() {
             address,
             city,
             postcode,
-            postcode_area
+            postcode_area,
+            opening_hours,
+            latitude,
+            longitude
           )
         `)
         .eq("id", id)
@@ -100,6 +119,167 @@ export default function DealDetail() {
     }
   };
 
+  const checkFavourite = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data } = await supabase
+        .from("favourite")
+        .select("id")
+        .eq("user_id", user.id)
+        .eq("deal_id", id)
+        .maybeSingle();
+
+      setIsFavourite(!!data);
+    } catch (error) {
+      console.error("Error checking favourite:", error);
+    }
+  };
+
+  const toggleFavourite = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      if (isFavourite) {
+        await supabase
+          .from("favourite")
+          .delete()
+          .eq("user_id", user.id)
+          .eq("deal_id", id);
+        setIsFavourite(false);
+        toast({ title: "Removed from favourites" });
+      } else {
+        await supabase
+          .from("favourite")
+          .insert({
+            user_id: user.id,
+            deal_id: id,
+            business_id: deal?.business?.id,
+          });
+        setIsFavourite(true);
+        toast({ title: "Added to favourites" });
+      }
+    } catch (error) {
+      console.error("Error toggling favourite:", error);
+      toast({
+        title: "Error",
+        description: "Couldn't update favourites",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const checkRedemptionStatus = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data } = await supabase
+        .from("redemption")
+        .select("redeemed_at")
+        .eq("student_user_id", user.id)
+        .eq("deal_id", id)
+        .order("redeemed_at", { ascending: false });
+
+      if (data && data.length > 0) {
+        setRedemptionCount(data.length);
+        setLastRedemptionDate(new Date(data[0].redeemed_at));
+      }
+    } catch (error) {
+      console.error("Error checking redemption status:", error);
+    }
+  };
+
+  const canRedeem = () => {
+    if (!deal) return false;
+
+    // Check max redemptions per student
+    if (deal.max_redemptions_per_student && redemptionCount >= deal.max_redemptions_per_student) {
+      return false;
+    }
+
+    // Check cooldown period
+    if (deal.cooldown_days && lastRedemptionDate) {
+      const daysSinceLastRedemption = Math.floor(
+        (Date.now() - lastRedemptionDate.getTime()) / (1000 * 60 * 60 * 24)
+      );
+      if (daysSinceLastRedemption < deal.cooldown_days) {
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  const getRedemptionMessage = () => {
+    if (!deal) return "";
+
+    if (deal.max_redemptions_per_student && redemptionCount >= deal.max_redemptions_per_student) {
+      return "You've already used this offer the maximum allowed times.";
+    }
+
+    if (deal.cooldown_days && lastRedemptionDate) {
+      const daysSinceLastRedemption = Math.floor(
+        (Date.now() - lastRedemptionDate.getTime()) / (1000 * 60 * 60 * 24)
+      );
+      if (daysSinceLastRedemption < deal.cooldown_days) {
+        const nextRedemptionDate = new Date(lastRedemptionDate);
+        nextRedemptionDate.setDate(nextRedemptionDate.getDate() + deal.cooldown_days);
+        return `You can use this offer again on ${nextRedemptionDate.toLocaleDateString("en-GB")}`;
+      }
+    }
+
+    return "";
+  };
+
+  const calculateDiscountedPrice = () => {
+    if (!deal || !deal.average_order_value) return null;
+
+    const originalPrice = deal.average_order_value;
+    let discount = 0;
+
+    if (deal.discount_amount) {
+      discount = deal.discount_amount;
+    } else if (deal.discount_percent) {
+      discount = originalPrice * (deal.discount_percent / 100);
+    }
+
+    const finalPrice = Math.max(0, originalPrice - discount);
+    return { originalPrice, finalPrice, discount };
+  };
+
+  const isBusinessOpen = () => {
+    if (!deal?.business?.opening_hours) return null;
+
+    const now = new Date();
+    const dayOfWeek = now.getDay();
+    const currentTime = now.toTimeString().slice(0, 5);
+
+    const hours = deal.business.opening_hours as any;
+    const dayKey = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][dayOfWeek];
+    const todayHours = hours[dayKey];
+
+    if (!todayHours || todayHours.closed) return false;
+
+    return currentTime >= todayHours.open && currentTime <= todayHours.close;
+  };
+
+  const getTodayHours = () => {
+    if (!deal?.business?.opening_hours) return null;
+
+    const now = new Date();
+    const dayOfWeek = now.getDay();
+    const hours = deal.business.opening_hours as any;
+    const dayKey = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][dayOfWeek];
+    const todayHours = hours[dayKey];
+
+    if (!todayHours || todayHours.closed) return "Closed today";
+
+    return `${todayHours.open} - ${todayHours.close}`;
+  };
+
   const handleGenerateCode = () => {
     // Generate a random test code
     const code = `YB-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
@@ -118,7 +298,7 @@ export default function DealDetail() {
   };
 
   const handleTestRedemption = async () => {
-    if (isRedeeming || hasRedeemed) return;
+    if (isRedeeming || hasRedeemed || !canRedeem()) return;
 
     setIsRedeeming(true);
     try {
@@ -166,6 +346,8 @@ export default function DealDetail() {
 
       // Success
       setHasRedeemed(true);
+      setRedemptionCount(redemptionCount + 1);
+      setLastRedemptionDate(new Date());
       toast({
         title: "Offer redeemed",
         description: "This redemption has been logged for testing. You can now check your stats and merchant ROI.",
@@ -227,6 +409,11 @@ export default function DealDetail() {
   }
 
   const isBoosted = deal.is_boosted && (!deal.boost_expires_at || new Date(deal.boost_expires_at) > new Date());
+  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
+  const images = deal.image_urls && deal.image_urls.length > 0 ? deal.image_urls : (deal.image_url ? [deal.image_url] : []);
+  const priceCalc = calculateDiscountedPrice();
+  const businessOpen = isBusinessOpen();
+  const todayHours = getTodayHours();
 
   const formatValidityPeriod = () => {
     const parts: string[] = [];
@@ -254,23 +441,64 @@ export default function DealDetail() {
 
   return (
     <div className="min-h-screen bg-background pb-32">
-      {/* Hero Image */}
-      <div className="relative h-64 overflow-hidden">
-        {deal.image_url ? (
-          <img
-            src={deal.image_url}
-            alt={deal.image_alt || deal.title}
-            className="w-full h-full object-cover"
-            onError={(e) => {
-              e.currentTarget.style.display = 'none';
-              e.currentTarget.parentElement!.innerHTML = '<div class="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5"></div>';
-            }}
-          />
+      {/* Hero Image Carousel */}
+      <div className="relative h-80 overflow-hidden bg-muted">
+        {images.length > 0 ? (
+          <>
+            <div className="overflow-hidden h-full" ref={emblaRef}>
+              <div className="flex h-full">
+                {images.map((img, idx) => (
+                  <div key={idx} className="flex-[0_0_100%] min-w-0 h-full">
+                    <img
+                      src={img}
+                      alt={deal.image_alt || deal.title}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        e.currentTarget.src = '';
+                        e.currentTarget.style.display = 'none';
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {images.length > 1 && (
+              <>
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full h-8 w-8 shadow-lg"
+                  onClick={() => emblaApi?.scrollPrev()}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full h-8 w-8 shadow-lg"
+                  onClick={() => emblaApi?.scrollNext()}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
+                  {images.map((_, idx) => (
+                    <div
+                      key={idx}
+                      className={`h-2 w-2 rounded-full transition-all ${
+                        idx === currentImageIndex ? 'bg-white w-6' : 'bg-white/50'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+          </>
         ) : (
           <div className="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5" />
         )}
         
-        {/* Back Button Overlay */}
+        {/* Overlay Buttons */}
         <Button
           variant="secondary"
           size="sm"
@@ -281,19 +509,37 @@ export default function DealDetail() {
           Back
         </Button>
 
-        {isBoosted && (
-          <Badge className="absolute top-4 right-4 bg-primary shadow-lg">
-            <Sparkles className="h-3 w-3 mr-1" />
-            Boosted
-          </Badge>
-        )}
+        <div className="absolute top-4 right-4 flex gap-2">
+          <Button
+            variant="secondary"
+            size="icon"
+            onClick={toggleFavourite}
+            className="rounded-full shadow-lg"
+          >
+            <Heart className={`h-4 w-4 ${isFavourite ? 'fill-red-500 text-red-500' : ''}`} />
+          </Button>
+          {isBoosted && (
+            <Badge className="bg-primary shadow-lg">
+              <Sparkles className="h-3 w-3 mr-1" />
+              Boosted
+            </Badge>
+          )}
+        </div>
       </div>
 
       {/* Content */}
       <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
         {/* Business Info */}
         <div>
-          <h1 className="text-3xl font-bold mb-2">{deal.business.name}</h1>
+          <div className="flex items-start justify-between mb-2">
+            <h1 className="text-3xl font-bold">{deal.business.name}</h1>
+            {businessOpen !== null && (
+              <Badge variant={businessOpen ? "default" : "secondary"} className="mt-1">
+                <Clock className="h-3 w-3 mr-1" />
+                {businessOpen ? "Open" : "Closed"}
+              </Badge>
+            )}
+          </div>
           <div className="flex items-start gap-2 text-muted-foreground mb-3">
             <MapPin className="h-4 w-4 mt-1 flex-shrink-0" />
             <div className="text-sm">
@@ -301,9 +547,17 @@ export default function DealDetail() {
               {deal.business.city && deal.business.postcode && (
                 <div>{deal.business.city}, {deal.business.postcode}</div>
               )}
+              {todayHours && (
+                <div className="text-xs mt-1">Today: {todayHours}</div>
+              )}
             </div>
           </div>
-          <Badge variant="secondary" className="mb-2">{deal.category}</Badge>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="secondary">{deal.category}</Badge>
+            {deal.tags && deal.tags.map((tag) => (
+              <Badge key={tag} variant="outline">{tag}</Badge>
+            ))}
+          </div>
         </div>
 
         {/* Best Offer Card */}
@@ -329,12 +583,67 @@ export default function DealDetail() {
               <h2 className="text-2xl font-bold mb-2">{deal.title}</h2>
               <p className="text-muted-foreground">{deal.description}</p>
             </div>
-            <div className="pt-2 border-t">
-              <p className="text-sm font-medium mb-1">Valid:</p>
-              <p className="text-sm text-muted-foreground">{formatValidityPeriod()}</p>
+
+            {priceCalc && (
+              <div className="bg-muted/50 rounded-lg p-3">
+                <p className="text-sm text-muted-foreground mb-1">Typical spend:</p>
+                <div className="flex items-center gap-2">
+                  <span className="text-lg line-through text-muted-foreground">
+                    £{priceCalc.originalPrice.toFixed(2)}
+                  </span>
+                  <span className="text-2xl font-bold text-primary">
+                    £{priceCalc.finalPrice.toFixed(2)}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    (save £{priceCalc.discount.toFixed(2)})
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="pt-2 border-t space-y-2">
+              <div>
+                <p className="text-sm font-medium mb-1">Valid:</p>
+                <p className="text-sm text-muted-foreground">{formatValidityPeriod()}</p>
+              </div>
+              {deal.max_redemptions_per_student && (
+                <div>
+                  <p className="text-sm font-medium mb-1">Limit:</p>
+                  <p className="text-sm text-muted-foreground">
+                    {redemptionCount} / {deal.max_redemptions_per_student} uses
+                  </p>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
+
+        {/* Fine Print / Terms */}
+        {deal.exclusions_text && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <AlertCircle className="h-4 w-4" />
+                Terms & Conditions
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                {deal.exclusions_text}
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
+        {!canRedeem() && (
+          <Card className="border-orange-200 bg-orange-50 dark:bg-orange-950/20">
+            <CardContent className="pt-4">
+              <p className="text-sm text-orange-700 dark:text-orange-400">
+                {getRedemptionMessage()}
+              </p>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Action Buttons */}
         <div className="space-y-3">
@@ -350,7 +659,7 @@ export default function DealDetail() {
           <Button
             variant="secondary"
             onClick={handleTestRedemption}
-            disabled={hasRedeemed || isRedeeming}
+            disabled={hasRedeemed || isRedeeming || !canRedeem()}
             className="w-full"
           >
             {hasRedeemed ? "Redeemed (testing)" : "Redeem this offer (testing)"}
