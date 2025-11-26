@@ -569,54 +569,54 @@ export default function StudentHome() {
                         <Link 
                           to={`/student/deals/${deal.id}`} 
                           key={deal.id} 
-                          className="flex-shrink-0 w-[280px] sm:w-[320px] snap-start"
+                          className="flex-shrink-0 w-[250px] snap-start"
                         >
-                          <Card className="transition-all hover:shadow-lg cursor-pointer h-full overflow-hidden">
-                            {deal.image_url && (
-                              <div className="aspect-video w-full overflow-hidden bg-muted">
+                          <Card className="transition-all hover:shadow-lg cursor-pointer h-full overflow-hidden flex flex-col">
+                            {/* Fixed aspect ratio image area - always shown */}
+                            <div className="aspect-[4/3] w-full overflow-hidden bg-muted relative">
+                              {deal.image_url ? (
                                 <img
                                   src={deal.image_url}
                                   alt={deal.image_alt || deal.title}
                                   className="w-full h-full object-cover"
                                   onError={(e) => {
-                                    e.currentTarget.style.display = 'none';
+                                    e.currentTarget.src = '/placeholder.svg';
                                   }}
                                 />
-                              </div>
-                            )}
-                            <CardHeader className="pb-3">
-                              <div className="flex items-center gap-2 mb-2">
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center bg-muted">
+                                  <ShoppingBag className="h-12 w-12 text-muted-foreground/30" />
+                                </div>
+                              )}
+                            </div>
+                            <CardHeader className="pb-3 flex-1">
+                              <div className="flex items-center gap-2 mb-2 min-h-[24px]">
                                 {(deal.discount_percent || deal.discount_amount) && (
-                                  <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">
+                                  <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 text-xs">
                                     {deal.discount_amount 
                                       ? `£${deal.discount_amount} OFF` 
                                       : `${deal.discount_percent}% OFF`}
                                   </Badge>
                                 )}
                               </div>
-                              <CardTitle className="text-lg line-clamp-2">{deal.title}</CardTitle>
-                              {deal.description && (
-                                <CardDescription className="line-clamp-2">
-                                  {deal.description}
-                                </CardDescription>
-                              )}
+                              <CardTitle className="text-base line-clamp-2 min-h-[2.5rem]">{deal.title}</CardTitle>
                             </CardHeader>
-                            <CardContent>
+                            <CardContent className="pt-0">
                               <div className="flex items-center gap-1 text-sm text-muted-foreground mb-2">
-                                <MapPin className="h-3 w-3" />
+                                <MapPin className="h-3 w-3 flex-shrink-0" />
                                 <span className="truncate">{deal.business.name}</span>
                               </div>
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <Badge variant="secondary">{deal.category}</Badge>
+                              <div className="flex items-center gap-2">
+                                <Badge variant="secondary" className="text-xs">{deal.category}</Badge>
                                 {deal.business.postcode_area && (
-                                  <Badge variant="outline">{deal.business.postcode_area}</Badge>
-                                )}
-                                {deal.distance_meters !== undefined && deal.distance_meters !== null && (
-                                  <span className="text-xs text-muted-foreground">
-                                    {formatDistance(deal.distance_meters)}
-                                  </span>
+                                  <Badge variant="outline" className="text-xs">{deal.business.postcode_area}</Badge>
                                 )}
                               </div>
+                              {deal.distance_meters !== undefined && deal.distance_meters !== null && (
+                                <div className="text-xs text-muted-foreground mt-2">
+                                  {formatDistance(deal.distance_meters)}
+                                </div>
+                              )}
                             </CardContent>
                           </Card>
                         </Link>
