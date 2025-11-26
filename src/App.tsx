@@ -9,6 +9,7 @@ import StudentSignup from "./pages/StudentSignup";
 import AdminSignup from "./pages/AdminSignup";
 import StudentHome from "./pages/student/Home";
 import StudentCategories from "./pages/student/Categories";
+import CategoryDeals from "./pages/student/CategoryDeals";
 import StudentMapView from "./pages/student/MapView";
 import StudentIDPage from "./pages/student/IDPage";
 import StudentSettings from "./pages/student/Settings";
@@ -51,6 +52,7 @@ const App = () => (
           <Route path="/student/home" element={<ProtectedRoute allowedRoles={["student"]}><StudentHome /></ProtectedRoute>} />
           <Route path="/student/deals/:id" element={<ProtectedRoute allowedRoles={["student"]}><DealDetail /></ProtectedRoute>} />
           <Route path="/student/categories" element={<ProtectedRoute allowedRoles={["student"]}><StudentCategories /></ProtectedRoute>} />
+          <Route path="/student/categories/:category" element={<ProtectedRoute allowedRoles={["student"]}><CategoryDeals /></ProtectedRoute>} />
           <Route path="/student/map" element={<ProtectedRoute allowedRoles={["student"]}><StudentMapView /></ProtectedRoute>} />
           <Route path="/student/id" element={<ProtectedRoute allowedRoles={["student"]}><StudentIDPage /></ProtectedRoute>} />
           <Route path="/student/settings" element={<ProtectedRoute allowedRoles={["student"]}><StudentSettings /></ProtectedRoute>} />
