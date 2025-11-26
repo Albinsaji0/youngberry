@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, GripVertical, Trash2, Eye, EyeOff } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 type Category = {
   id: string;
@@ -126,9 +127,7 @@ export default function AdminCategories() {
   return (
     <div className="min-h-screen bg-background p-6">
       <div className="max-w-4xl mx-auto space-y-6">
-        <div className="flex justify-between items-center">
-          <h1 className="text-3xl font-bold">Category Management</h1>
-        </div>
+        <AdminPageHeader title="Category Management" subtitle="Manage deal categories" />
 
         <Card>
           <CardHeader>

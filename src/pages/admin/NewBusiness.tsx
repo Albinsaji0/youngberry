@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 export default function NewBusiness() {
   const [email, setEmail] = useState("");
@@ -73,6 +74,7 @@ export default function NewBusiness() {
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-2xl mx-auto px-4 py-6">
+        <AdminPageHeader title="Add New Business" subtitle="Create a new business account" />
         <Card>
           <CardHeader>
             <CardTitle>Add New Business</CardTitle>

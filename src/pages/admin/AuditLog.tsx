@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { Activity } from "lucide-react";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 type AuditEntry = {
   id: string;
@@ -89,9 +90,7 @@ export default function AdminAuditLog() {
   return (
     <div className="min-h-screen bg-background p-6">
       <div className="max-w-6xl mx-auto space-y-6">
-        <div className="flex justify-between items-center">
-          <h1 className="text-3xl font-bold">Audit Log</h1>
-        </div>
+        <AdminPageHeader title="Audit Log" subtitle="View all administrative actions" />
 
         <Card className="mb-6">
           <CardHeader>

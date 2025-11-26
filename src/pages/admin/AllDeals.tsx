@@ -10,6 +10,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Search, Pause, Play, Star, StarOff, Eye, ShoppingCart, ChevronLeft, ChevronRight } from "lucide-react";
 import { ListSkeleton } from "@/components/ui/list-skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 type DealWithBusiness = {
   id: string;
@@ -193,9 +194,7 @@ export default function AdminAllDeals() {
   return (
     <div className="min-h-screen bg-background p-6 space-y-6">
       <div className="max-w-7xl mx-auto">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-3xl font-bold">All Deals</h1>
-        </div>
+        <AdminPageHeader title="All Deals" subtitle="View and manage all platform deals" />
 
         <Card className="mb-6">
           <CardHeader>
