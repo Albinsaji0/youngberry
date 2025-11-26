@@ -15,6 +15,9 @@ interface Redemption {
   deal: {
     title: string;
     category: string;
+    discount_percent: number | null;
+    discount_amount: number | null;
+    average_order_value: number | null;
   };
   business: {
     name: string;
@@ -58,7 +61,7 @@ export default function StudentIDPage() {
 
       setProfile(profileData || { email: user.email || "" });
 
-      // Fetch redemptions with business avg values
+      // Fetch redemptions with deal and business data
       const { data, error } = await supabase
         .from("redemption")
         .select(`
@@ -66,7 +69,10 @@ export default function StudentIDPage() {
           redeemed_at,
           deal:deal_id (
             title,
-            category
+            category,
+            discount_percent,
+            discount_amount,
+            average_order_value
           ),
           business:business_id (
             name,
@@ -83,9 +89,21 @@ export default function StudentIDPage() {
       // Calculate estimated savings for each redemption
       const redemptionsWithSavings = data?.map((r) => {
         let estimatedSavings = 0;
-        if (r.business?.avg_ticket_value && r.business?.avg_discount_percent) {
-          estimatedSavings = r.business.avg_ticket_value * (r.business.avg_discount_percent / 100);
+        
+        // Use deal-specific values first, fallback to business averages
+        const orderValue = r.deal?.average_order_value || r.business?.avg_ticket_value || 10;
+        
+        if (r.deal?.discount_amount) {
+          // Fixed discount
+          estimatedSavings = r.deal.discount_amount;
+        } else if (r.deal?.discount_percent) {
+          // Percentage discount
+          estimatedSavings = orderValue * (r.deal.discount_percent / 100);
+        } else if (r.business?.avg_discount_percent) {
+          // Fallback to business average
+          estimatedSavings = orderValue * (r.business.avg_discount_percent / 100);
         }
+        
         return { ...r, _estimatedSavings: estimatedSavings };
       }) || [];
 
@@ -317,9 +335,13 @@ export default function StudentIDPage() {
                                 <Badge variant="secondary" className="text-xs">
                                   {redemption.deal.category}
                                 </Badge>
-                                {redemption._estimatedSavings && redemption._estimatedSavings > 0 && (
+                                {redemption._estimatedSavings && redemption._estimatedSavings > 0 ? (
                                   <span className="text-xs text-primary font-semibold">
-                                    Saved ≈ £{redemption._estimatedSavings.toFixed(2)}
+                                    You saved £{redemption._estimatedSavings.toFixed(2)}
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">
+                                    —
                                   </span>
                                 )}
                               </div>

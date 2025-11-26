@@ -33,6 +33,7 @@ export default function NewDeal() {
   const [endTime, setEndTime] = useState("");
   const [discountPercent, setDiscountPercent] = useState("");
   const [discountAmount, setDiscountAmount] = useState("");
+  const [averageOrderValue, setAverageOrderValue] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -208,6 +209,7 @@ export default function NewDeal() {
         end_time: endTime || null,
         discount_percent: discountPercent ? parseFloat(discountPercent) : null,
         discount_amount: discountAmount ? parseFloat(discountAmount) : null,
+        average_order_value: averageOrderValue ? parseFloat(averageOrderValue) : 10.00,
       });
 
       if (error) throw error;
@@ -421,33 +423,49 @@ export default function NewDeal() {
                   <CardDescription>Help students see how much they'll save</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-4">
                     <div className="space-y-2">
-                      <Label htmlFor="discountPercent">Discount % (Optional)</Label>
+                      <Label htmlFor="averageOrderValue">Average Order Value (£)</Label>
                       <Input
-                        id="discountPercent"
+                        id="averageOrderValue"
                         type="number"
                         step="0.01"
-                        placeholder="e.g., 20"
-                        value={discountPercent}
-                        onChange={(e) => setDiscountPercent(e.target.value)}
+                        placeholder="e.g., 12.50"
+                        value={averageOrderValue}
+                        onChange={(e) => setAverageOrderValue(e.target.value)}
                       />
+                      <p className="text-xs text-muted-foreground">
+                        Typical customer spend when using this deal (used for revenue calculations)
+                      </p>
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="discountAmount">Discount £ (Optional)</Label>
-                      <Input
-                        id="discountAmount"
-                        type="number"
-                        step="0.01"
-                        placeholder="e.g., 5.00"
-                        value={discountAmount}
-                        onChange={(e) => setDiscountAmount(e.target.value)}
-                      />
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label htmlFor="discountPercent">Discount % (Optional)</Label>
+                        <Input
+                          id="discountPercent"
+                          type="number"
+                          step="0.01"
+                          placeholder="e.g., 20"
+                          value={discountPercent}
+                          onChange={(e) => setDiscountPercent(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="discountAmount">Discount £ (Optional)</Label>
+                        <Input
+                          id="discountAmount"
+                          type="number"
+                          step="0.01"
+                          placeholder="e.g., 5.00"
+                          value={discountAmount}
+                          onChange={(e) => setDiscountAmount(e.target.value)}
+                        />
+                      </div>
                     </div>
+                    <p className="text-xs text-muted-foreground">
+                      Add either percentage or fixed amount discount. This helps students see their savings.
+                    </p>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    Add either percentage or fixed amount discount. This helps students see their savings.
-                  </p>
                 </CardContent>
               </Card>
 

@@ -119,20 +119,23 @@ export default function BusinessInsights() {
       let revenue = 0;
       let discount = 0;
       
-      if (redemptions && business.avg_ticket_value) {
+      if (redemptions) {
         redemptions.forEach((redemption) => {
           const deal = deals?.find(d => d.id === redemption.deal_id);
           
+          // Use deal-specific average_order_value, fallback to business avg_ticket_value
+          const orderValue = deal?.average_order_value || business.avg_ticket_value || 10;
+          
           // Revenue calculation
-          revenue += business.avg_ticket_value || 0;
+          revenue += orderValue;
           
           // Discount calculation (prefer deal-specific, fallback to business average)
           if (deal?.discount_amount) {
             discount += deal.discount_amount;
-          } else if (deal?.discount_percent && business.avg_ticket_value) {
-            discount += business.avg_ticket_value * (deal.discount_percent / 100);
-          } else if (business.avg_discount_percent && business.avg_ticket_value) {
-            discount += business.avg_ticket_value * (business.avg_discount_percent / 100);
+          } else if (deal?.discount_percent) {
+            discount += orderValue * (deal.discount_percent / 100);
+          } else if (business.avg_discount_percent) {
+            discount += orderValue * (business.avg_discount_percent / 100);
           }
         });
       }
@@ -153,16 +156,17 @@ export default function BusinessInsights() {
         let estRevenue = 0;
         let estDiscount = 0;
         
-        if (business.avg_ticket_value) {
-          estRevenue = dealRedemptions.length * business.avg_ticket_value;
-          
-          if (deal.discount_amount) {
-            estDiscount = dealRedemptions.length * deal.discount_amount;
-          } else if (deal.discount_percent && business.avg_ticket_value) {
-            estDiscount = dealRedemptions.length * business.avg_ticket_value * (deal.discount_percent / 100);
-          } else if (business.avg_discount_percent && business.avg_ticket_value) {
-            estDiscount = dealRedemptions.length * business.avg_ticket_value * (business.avg_discount_percent / 100);
-          }
+        // Use deal-specific average_order_value, fallback to business avg_ticket_value
+        const orderValue = deal.average_order_value || business.avg_ticket_value || 10;
+        
+        estRevenue = dealRedemptions.length * orderValue;
+        
+        if (deal.discount_amount) {
+          estDiscount = dealRedemptions.length * deal.discount_amount;
+        } else if (deal.discount_percent) {
+          estDiscount = dealRedemptions.length * orderValue * (deal.discount_percent / 100);
+        } else if (business.avg_discount_percent) {
+          estDiscount = dealRedemptions.length * orderValue * (business.avg_discount_percent / 100);
         }
 
         return {
@@ -364,7 +368,7 @@ export default function BusinessInsights() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">
-                  {business.avg_ticket_value ? `£${estimatedRevenue.toFixed(2)}` : "—"}
+                  £{estimatedRevenue.toFixed(2)}
                 </div>
                 <p className="text-xs text-muted-foreground">From Youngberry customers</p>
               </CardContent>
@@ -377,7 +381,7 @@ export default function BusinessInsights() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">
-                  {business.avg_ticket_value ? `£${estimatedDiscount.toFixed(2)}` : "—"}
+                  £{estimatedDiscount.toFixed(2)}
                 </div>
                 <p className="text-xs text-muted-foreground">Total savings to students</p>
               </CardContent>
@@ -390,7 +394,7 @@ export default function BusinessInsights() {
               </CardHeader>
               <CardContent>
                 <div className={`text-2xl font-bold ${netBenefit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {business.avg_ticket_value ? `${netBenefit >= 0 ? '+' : ''}£${netBenefit.toFixed(2)}` : "—"}
+                  {netBenefit >= 0 ? '+' : ''}£{netBenefit.toFixed(2)}
                 </div>
                 <p className="text-xs text-muted-foreground">
                   Revenue (£{estimatedRevenue.toFixed(2)}) - Discount (£{estimatedDiscount.toFixed(2)}) - Subscription (£15)
@@ -399,14 +403,6 @@ export default function BusinessInsights() {
             </Card>
           </div>
 
-          {!business.avg_ticket_value && (
-            <Alert>
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>
-                Set your average ticket value and discount percentage in <strong>Settings</strong> to see estimated revenue and ROI calculations.
-              </AlertDescription>
-            </Alert>
-          )}
 
           {/* Smart Tips */}
           {smartTips.length > 0 && (

@@ -139,6 +139,7 @@ export type Database = {
       }
       deal: {
         Row: {
+          average_order_value: number | null
           boost_expires_at: string | null
           business_id: string
           category: string
@@ -162,6 +163,7 @@ export type Database = {
           view_count: number
         }
         Insert: {
+          average_order_value?: number | null
           boost_expires_at?: string | null
           business_id: string
           category: string
@@ -185,6 +187,7 @@ export type Database = {
           view_count?: number
         }
         Update: {
+          average_order_value?: number | null
           boost_expires_at?: string | null
           business_id?: string
           category?: string
