@@ -13,6 +13,9 @@ import StudentMapView from "./pages/student/MapView";
 import StudentIDPage from "./pages/student/IDPage";
 import StudentSettings from "./pages/student/Settings";
 import DealDetail from "./pages/student/DealDetail";
+import StudentOrderMenu from "./pages/student/OrderMenu";
+import StudentOrders from "./pages/student/Orders";
+import StudentOrderDetail from "./pages/student/OrderDetail";
 import { BusinessLayout } from "./components/business/BusinessLayout";
 import BusinessDashboard from "./pages/business/Dashboard";
 import NewDeal from "./pages/business/NewDeal";
@@ -51,6 +54,9 @@ const App = () => (
           <Route path="/student/map" element={<ProtectedRoute allowedRoles={["student"]}><StudentMapView /></ProtectedRoute>} />
           <Route path="/student/id" element={<ProtectedRoute allowedRoles={["student"]}><StudentIDPage /></ProtectedRoute>} />
           <Route path="/student/settings" element={<ProtectedRoute allowedRoles={["student"]}><StudentSettings /></ProtectedRoute>} />
+          <Route path="/student/order" element={<ProtectedRoute allowedRoles={["student"]}><StudentOrderMenu /></ProtectedRoute>} />
+          <Route path="/student/orders" element={<ProtectedRoute allowedRoles={["student"]}><StudentOrders /></ProtectedRoute>} />
+          <Route path="/student/orders/:id" element={<ProtectedRoute allowedRoles={["student"]}><StudentOrderDetail /></ProtectedRoute>} />
           
           <Route path="/business" element={<ProtectedRoute allowedRoles={["business"]}><BusinessLayout /></ProtectedRoute>}>
             <Route path="dashboard" element={<BusinessDashboard />} />
