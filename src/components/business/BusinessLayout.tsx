@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
-import { Package, BarChart3, QrCode, Settings, Zap, Loader2, LogOut } from "lucide-react";
+import { Package, BarChart3, QrCode, Settings, Zap, Loader2, LogOut, UtensilsCrossed, ShoppingBag, Scissors, Calendar } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Business {
@@ -12,15 +12,10 @@ interface Business {
   name: string;
   logo_url: string | null;
   boost_credits: number;
+  category?: string | null;
+  supports_orders: boolean;
+  supports_bookings: boolean;
 }
-
-const navItems = [
-  { label: "Deals", path: "/business/dashboard", icon: Package },
-  { label: "Boosts", path: "/business/boosts", icon: Zap },
-  { label: "Insights", path: "/business/insights", icon: BarChart3 },
-  { label: "QR & Codes", path: "/business/qr", icon: QrCode },
-  { label: "Settings", path: "/business/settings", icon: Settings },
-];
 
 export function BusinessLayout() {
   const navigate = useNavigate();
@@ -44,7 +39,7 @@ export function BusinessLayout() {
 
       const { data: businessData, error: businessError } = await supabase
         .from("business")
-        .select("id, name, logo_url, boost_credits")
+        .select("id, name, logo_url, boost_credits, category, supports_orders, supports_bookings")
         .eq("owner_user_id", user.id)
         .maybeSingle();
 
@@ -61,8 +56,10 @@ export function BusinessLayout() {
             city: "",
             postcode: "",
             postcode_prefix: "",
+            supports_orders: false,
+            supports_bookings: false,
           })
-          .select("id, name, logo_url, boost_credits")
+          .select("id, name, logo_url, boost_credits, category, supports_orders, supports_bookings")
           .single();
 
         if (createError) throw createError;
@@ -86,6 +83,36 @@ export function BusinessLayout() {
     toast({ title: "Logged out successfully" });
     navigate("/login");
   };
+
+  // Dynamically build navigation items based on business features
+  const navItems = useMemo(() => {
+    const items = [
+      { label: "Deals", path: "/business/dashboard", icon: Package },
+    ];
+
+    if (business?.supports_orders) {
+      items.push(
+        { label: "Menu", path: "/business/menu", icon: UtensilsCrossed },
+        { label: "Orders", path: "/business/orders", icon: ShoppingBag }
+      );
+    }
+
+    if (business?.supports_bookings) {
+      items.push(
+        { label: "Services", path: "/business/services", icon: Scissors },
+        { label: "Bookings", path: "/business/bookings", icon: Calendar }
+      );
+    }
+
+    items.push(
+      { label: "Boosts", path: "/business/boosts", icon: Zap },
+      { label: "Insights", path: "/business/insights", icon: BarChart3 },
+      { label: "QR & Codes", path: "/business/qr", icon: QrCode },
+      { label: "Settings", path: "/business/settings", icon: Settings }
+    );
+
+    return items;
+  }, [business?.supports_orders, business?.supports_bookings]);
 
   if (loading) {
     return (

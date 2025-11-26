@@ -82,6 +82,8 @@ export type Database = {
           postcode: string | null
           postcode_area: string | null
           postcode_prefix: string | null
+          supports_bookings: boolean
+          supports_orders: boolean
           updated_at: string
           website_url: string | null
         }
@@ -104,6 +106,8 @@ export type Database = {
           postcode?: string | null
           postcode_area?: string | null
           postcode_prefix?: string | null
+          supports_bookings?: boolean
+          supports_orders?: boolean
           updated_at?: string
           website_url?: string | null
         }
@@ -126,6 +130,8 @@ export type Database = {
           postcode?: string | null
           postcode_area?: string | null
           postcode_prefix?: string | null
+          supports_bookings?: boolean
+          supports_orders?: boolean
           updated_at?: string
           website_url?: string | null
         }

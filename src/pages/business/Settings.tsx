@@ -26,15 +26,10 @@ interface Business {
 }
 
 const CATEGORIES = [
-  "Food",
-  "Bar",
-  "Café",
-  "Hair & Beauty",
-  "Gym",
-  "Retail",
-  "Entertainment",
-  "Services",
-  "Other",
+  { value: "food", label: "Food & Drink" },
+  { value: "salon", label: "Salon / Hair / Beauty" },
+  { value: "barber", label: "Barbershop" },
+  { value: "other", label: "Other" },
 ];
 
 export default function BusinessSettings() {
@@ -130,6 +125,10 @@ export default function BusinessSettings() {
 
     setSaving(true);
     try {
+      // Determine feature flags based on category
+      const supportsOrders = business.category === "food";
+      const supportsBookings = business.category === "salon" || business.category === "barber";
+
       const { error } = await supabase
         .from("business")
         .update({
@@ -138,6 +137,8 @@ export default function BusinessSettings() {
           postcode_area: business.postcode_area,
           logo_url: business.logo_url,
           category: business.category,
+          supports_orders: supportsOrders,
+          supports_bookings: supportsBookings,
           phone_number: business.phone_number,
           website_url: business.website_url,
           latitude: business.latitude,
@@ -239,8 +240,8 @@ export default function BusinessSettings() {
                 </SelectTrigger>
                 <SelectContent>
                   {CATEGORIES.map((cat) => (
-                    <SelectItem key={cat} value={cat}>
-                      {cat}
+                    <SelectItem key={cat.value} value={cat.value}>
+                      {cat.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
