@@ -133,7 +133,8 @@ export default function StudentHome() {
             latitude,
             longitude
           )
-        `);
+        `)
+        .eq("status", "active");
 
       if (selectedArea !== "All Areas") {
         const { data: businessesInArea } = await supabase

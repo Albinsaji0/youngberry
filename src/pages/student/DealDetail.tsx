@@ -62,10 +62,21 @@ export default function DealDetail() {
           )
         `)
         .eq("id", id)
-        .single();
+        .eq("status", "active")
+        .maybeSingle();
 
       if (error) throw error;
-      setDeal(data);
+      
+      if (!data) {
+        setDeal(null);
+        toast({
+          title: "Deal not available",
+          description: "This deal is no longer active or has been removed.",
+          variant: "destructive",
+        });
+      } else {
+        setDeal(data);
+      }
     } catch (error) {
       console.error("Error fetching deal:", error);
       toast({

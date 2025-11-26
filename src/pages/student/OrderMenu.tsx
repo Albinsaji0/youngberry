@@ -72,9 +72,21 @@ export default function StudentOrderMenu() {
           .from("deal")
           .select("id, title, description")
           .eq("id", dealId)
-          .single();
+          .eq("status", "active")
+          .maybeSingle();
 
         if (dealError) throw dealError;
+        
+        if (!dealData) {
+          toast({
+            title: "Deal not available",
+            description: "This deal is no longer active.",
+            variant: "destructive",
+          });
+          navigate("/student/home");
+          return;
+        }
+        
         setDeal(dealData);
       }
 
