@@ -81,6 +81,12 @@ export default function DealDetail() {
         });
       } else {
         setDeal(data);
+        
+        // Track view (increment view_count)
+        await supabase
+          .from("deal")
+          .update({ view_count: (data.view_count || 0) + 1 })
+          .eq("id", id);
       }
     } catch (error) {
       console.error("Error fetching deal:", error);

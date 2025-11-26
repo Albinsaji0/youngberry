@@ -3,11 +3,11 @@ import { useOutletContext } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { TrendingUp, Users, Zap, Target, DollarSign, PoundSterling, PercentIcon, UserCheck, Calendar } from "lucide-react";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TrendingUp, Eye, ShoppingCart, PoundSterling, Percent, Lightbulb, Calendar, AlertCircle, TrendingDown, Trophy, Clock } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { DealCalculator } from "@/components/business/DealCalculator";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface Business {
   id: string;
@@ -21,189 +21,146 @@ interface DealPerformance {
   title: string;
   status: string;
   category: string;
+  view_count: number;
   redemption_count: number;
-  unique_students: number;
+  conversion_rate: number;
   estimated_revenue: number;
   estimated_discount: number;
-  is_boosted: boolean;
+  discount_percent: number | null;
+  discount_amount: number | null;
 }
 
-interface RedemptionByDay {
-  date: string;
-  count: number;
+interface SmartTip {
+  type: "quiet_time" | "top_deal" | "underperforming" | "info";
+  icon: React.ComponentType<any>;
+  title: string;
+  description: string;
 }
 
-type TimeRange = "7d" | "30d" | "90d" | "all";
+type TimePeriod = "week" | "month" | "last_month";
 
 export default function BusinessInsights() {
   const { business } = useOutletContext<{ business: Business }>();
   const { toast } = useToast();
   
-  const [timeRange, setTimeRange] = useState<TimeRange>("30d");
+  const [timePeriod, setTimePeriod] = useState<TimePeriod>("month");
+  const [loading, setLoading] = useState(true);
   
   // KPIs
+  const [totalViews, setTotalViews] = useState(0);
   const [totalRedemptions, setTotalRedemptions] = useState(0);
-  const [uniqueStudents, setUniqueStudents] = useState(0);
   const [estimatedRevenue, setEstimatedRevenue] = useState(0);
   const [estimatedDiscount, setEstimatedDiscount] = useState(0);
-  const [spendOnYoungberry, setSpendOnYoungberry] = useState(0);
-  const [roi, setRoi] = useState<number | null>(null);
-  const [activeDeals, setActiveDeals] = useState(0);
+  const [netBenefit, setNetBenefit] = useState(0);
   
-  // Retention metrics
-  const [repeatStudents, setRepeatStudents] = useState(0);
-  const [repeatPercentage, setRepeatPercentage] = useState(0);
-  
-  // Charts
-  const [redemptionsByDay, setRedemptionsByDay] = useState<RedemptionByDay[]>([]);
-  const [redemptionsByDayOfWeek, setRedemptionsByDayOfWeek] = useState<{ day: string; count: number }[]>([]);
+  // Deal performance
   const [dealPerformance, setDealPerformance] = useState<DealPerformance[]>([]);
+  
+  // Smart tips
+  const [smartTips, setSmartTips] = useState<SmartTip[]>([]);
 
   useEffect(() => {
     if (business) {
       loadInsights();
     }
-  }, [business, timeRange]);
+  }, [business, timePeriod]);
 
-  const getDateRangeStart = () => {
+  const getDateRange = () => {
     const now = new Date();
-    switch (timeRange) {
-      case "7d":
-        now.setDate(now.getDate() - 7);
-        return now;
-      case "30d":
-        now.setDate(now.getDate() - 30);
-        return now;
-      case "90d":
-        now.setDate(now.getDate() - 90);
-        return now;
-      case "all":
-        return new Date(0);
+    const start = new Date();
+    
+    switch (timePeriod) {
+      case "week":
+        start.setDate(now.getDate() - 7);
+        break;
+      case "month":
+        start.setMonth(now.getMonth(), 1); // Start of current month
+        break;
+      case "last_month":
+        start.setMonth(now.getMonth() - 1, 1); // Start of last month
+        const end = new Date(now.getFullYear(), now.getMonth(), 0); // End of last month
+        return { start: start.toISOString(), end: end.toISOString() };
     }
+    
+    return { start: start.toISOString(), end: now.toISOString() };
   };
 
   const loadInsights = async () => {
+    setLoading(true);
     try {
-      const rangeStart = getDateRangeStart();
+      const { start, end } = getDateRange();
 
-      // Get all redemptions for this business in the time range
-      const { data: redemptions, error: redemptionsError } = await supabase
-        .from("redemption")
-        .select("id, redeemed_at, student_user_id, deal_id")
-        .eq("business_id", business.id)
-        .gte("redeemed_at", rangeStart.toISOString());
-
-      if (redemptionsError) throw redemptionsError;
-
-      // Total redemptions
-      setTotalRedemptions(redemptions?.length || 0);
-
-      // Unique students
-      const uniqueStudentIds = new Set(redemptions?.map((r) => r.student_user_id));
-      setUniqueStudents(uniqueStudentIds.size);
-
-      // Estimated revenue and discount
-      let revenue = 0;
-      let discount = 0;
-      if (business.avg_ticket_value && redemptions) {
-        revenue = redemptions.length * business.avg_ticket_value;
-        if (business.avg_discount_percent) {
-          discount = redemptions.length * business.avg_ticket_value * (business.avg_discount_percent / 100);
-        }
-      }
-      setEstimatedRevenue(revenue);
-      setEstimatedDiscount(discount);
-
-      // Spend on Youngberry (boost transactions)
-      const { data: boostTransactions, error: boostError } = await supabase
-        .from("boost_transaction")
-        .select("amount_paid")
-        .eq("business_id", business.id)
-        .gte("created_at", rangeStart.toISOString());
-
-      if (boostError) throw boostError;
-      
-      const totalSpend = boostTransactions?.reduce((sum, t) => sum + (parseFloat(t.amount_paid?.toString() || "0")), 0) || 0;
-      setSpendOnYoungberry(totalSpend);
-
-      // ROI calculation
-      if (totalSpend > 0 && revenue > 0) {
-        const roiValue = ((revenue - totalSpend) / totalSpend) * 100;
-        setRoi(roiValue);
-      } else {
-        setRoi(null);
-      }
-
-      // Active deals
-      const { count: activeCount, error: activeError } = await supabase
-        .from("deal")
-        .select("*", { count: "exact", head: true })
-        .eq("business_id", business.id)
-        .eq("status", "active");
-
-      if (activeError) throw activeError;
-      setActiveDeals(activeCount || 0);
-
-      // Redemptions by day
-      const dailyCounts: { [key: string]: number } = {};
-      redemptions?.forEach((r) => {
-        const date = new Date(r.redeemed_at).toISOString().split("T")[0];
-        dailyCounts[date] = (dailyCounts[date] || 0) + 1;
-      });
-      
-      const chartData = Object.entries(dailyCounts)
-        .map(([date, count]) => ({ date, count }))
-        .sort((a, b) => a.date.localeCompare(b.date));
-      setRedemptionsByDay(chartData);
-
-      // Redemptions by day of week
-      const dayOfWeekCounts: { [key: string]: number } = {
-        "Mon": 0, "Tue": 0, "Wed": 0, "Thu": 0, "Fri": 0, "Sat": 0, "Sun": 0
-      };
-      const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-      
-      redemptions?.forEach((r) => {
-        const dayIndex = new Date(r.redeemed_at).getDay();
-        const dayName = dayNames[dayIndex];
-        dayOfWeekCounts[dayName]++;
-      });
-      
-      setRedemptionsByDayOfWeek([
-        { day: "Mon", count: dayOfWeekCounts["Mon"] },
-        { day: "Tue", count: dayOfWeekCounts["Tue"] },
-        { day: "Wed", count: dayOfWeekCounts["Wed"] },
-        { day: "Thu", count: dayOfWeekCounts["Thu"] },
-        { day: "Fri", count: dayOfWeekCounts["Fri"] },
-        { day: "Sat", count: dayOfWeekCounts["Sat"] },
-        { day: "Sun", count: dayOfWeekCounts["Sun"] },
-      ]);
-
-      // Returning vs new students
-      const studentRedemptionCounts: { [key: string]: number } = {};
-      redemptions?.forEach((r) => {
-        studentRedemptionCounts[r.student_user_id] = (studentRedemptionCounts[r.student_user_id] || 0) + 1;
-      });
-      const repeatCount = Object.values(studentRedemptionCounts).filter(count => count >= 2).length;
-      setRepeatStudents(repeatCount);
-      setRepeatPercentage(uniqueStudentIds.size > 0 ? (repeatCount / uniqueStudentIds.size) * 100 : 0);
-
-      // Deal performance
+      // Get all deals for this business
       const { data: deals, error: dealsError } = await supabase
         .from("deal")
-        .select("id, title, status, category, is_boosted")
+        .select("*")
         .eq("business_id", business.id);
 
       if (dealsError) throw dealsError;
 
+      // Get redemptions in the time range
+      const { data: redemptions, error: redemptionsError } = await supabase
+        .from("redemption")
+        .select("id, redeemed_at, deal_id, student_user_id")
+        .eq("business_id", business.id)
+        .gte("redeemed_at", start)
+        .lte("redeemed_at", end);
+
+      if (redemptionsError) throw redemptionsError;
+
+      // Calculate total views (sum of all deal view_counts)
+      const views = deals?.reduce((sum, deal) => sum + (deal.view_count || 0), 0) || 0;
+      setTotalViews(views);
+
+      // Total redemptions
+      setTotalRedemptions(redemptions?.length || 0);
+
+      // Calculate estimated revenue and discount
+      let revenue = 0;
+      let discount = 0;
+      
+      if (redemptions && business.avg_ticket_value) {
+        redemptions.forEach((redemption) => {
+          const deal = deals?.find(d => d.id === redemption.deal_id);
+          
+          // Revenue calculation
+          revenue += business.avg_ticket_value || 0;
+          
+          // Discount calculation (prefer deal-specific, fallback to business average)
+          if (deal?.discount_amount) {
+            discount += deal.discount_amount;
+          } else if (deal?.discount_percent && business.avg_ticket_value) {
+            discount += business.avg_ticket_value * (deal.discount_percent / 100);
+          } else if (business.avg_discount_percent && business.avg_ticket_value) {
+            discount += business.avg_ticket_value * (business.avg_discount_percent / 100);
+          }
+        });
+      }
+      
+      setEstimatedRevenue(revenue);
+      setEstimatedDiscount(discount);
+
+      // Net benefit (assume £15/month subscription for now)
+      const subscriptionCost = 15;
+      const benefit = revenue - discount - subscriptionCost;
+      setNetBenefit(benefit);
+
+      // Per-deal performance
       const dealPerf: DealPerformance[] = deals?.map((deal) => {
         const dealRedemptions = redemptions?.filter((r) => r.deal_id === deal.id) || [];
-        const uniqueStudentsForDeal = new Set(dealRedemptions.map((r) => r.student_user_id));
+        const conversionRate = deal.view_count > 0 ? (dealRedemptions.length / deal.view_count) * 100 : 0;
         
         let estRevenue = 0;
         let estDiscount = 0;
+        
         if (business.avg_ticket_value) {
           estRevenue = dealRedemptions.length * business.avg_ticket_value;
-          if (business.avg_discount_percent) {
+          
+          if (deal.discount_amount) {
+            estDiscount = dealRedemptions.length * deal.discount_amount;
+          } else if (deal.discount_percent && business.avg_ticket_value) {
+            estDiscount = dealRedemptions.length * business.avg_ticket_value * (deal.discount_percent / 100);
+          } else if (business.avg_discount_percent && business.avg_ticket_value) {
             estDiscount = dealRedemptions.length * business.avg_ticket_value * (business.avg_discount_percent / 100);
           }
         }
@@ -213,304 +170,339 @@ export default function BusinessInsights() {
           title: deal.title,
           status: deal.status,
           category: deal.category,
+          view_count: deal.view_count || 0,
           redemption_count: dealRedemptions.length,
-          unique_students: uniqueStudentsForDeal.size,
+          conversion_rate: conversionRate,
           estimated_revenue: estRevenue,
           estimated_discount: estDiscount,
-          is_boosted: deal.is_boosted,
+          discount_percent: deal.discount_percent,
+          discount_amount: deal.discount_amount,
         };
       }) || [];
 
-      setDealPerformance(dealPerf.sort((a, b) => b.redemption_count - a.redemption_count));
+      // Sort by redemption count descending
+      dealPerf.sort((a, b) => b.redemption_count - a.redemption_count);
+      setDealPerformance(dealPerf);
+
+      // Generate smart tips
+      generateSmartTips(redemptions || [], dealPerf);
 
     } catch (error: any) {
+      console.error("Error loading insights:", error);
       toast({
         variant: "destructive",
         title: "Error loading insights",
-        description: error.message,
+        description: "Couldn't load analytics. Please try again.",
       });
+    } finally {
+      setLoading(false);
     }
   };
 
-  const getTimeRangeLabel = () => {
-    switch (timeRange) {
-      case "7d": return "Last 7 days";
-      case "30d": return "Last 30 days";
-      case "90d": return "Last 90 days";
-      case "all": return "All time";
+  const generateSmartTips = (redemptions: any[], dealPerf: DealPerformance[]) => {
+    const tips: SmartTip[] = [];
+
+    // Need at least 10 redemptions for meaningful tips
+    if (redemptions.length < 10) {
+      tips.push({
+        type: "info",
+        icon: Lightbulb,
+        title: "Building insights",
+        description: "Not enough data yet. Check back after more students have used your deals to see smart tips about quiet times and best performers.",
+      });
+      setSmartTips(tips);
+      return;
+    }
+
+    // Tip 1: Quiet times (based on day of week + hour)
+    const dayHourCounts: { [key: string]: number } = {};
+    redemptions.forEach((r) => {
+      const date = new Date(r.redeemed_at);
+      const dayOfWeek = date.getDay(); // 0=Sun, 1=Mon, etc
+      const hour = date.getHours();
+      const key = `${dayOfWeek}-${hour}`;
+      dayHourCounts[key] = (dayHourCounts[key] || 0) + 1;
+    });
+
+    // Find the quietest time period with at least some activity
+    let quietestKey = "";
+    let quietestCount = Infinity;
+    Object.entries(dayHourCounts).forEach(([key, count]) => {
+      if (count > 0 && count < quietestCount) {
+        quietestCount = count;
+        quietestKey = key;
+      }
+    });
+
+    if (quietestKey) {
+      const [dayStr, hourStr] = quietestKey.split("-");
+      const dayIndex = parseInt(dayStr);
+      const hour = parseInt(hourStr);
+      const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const dayName = dayNames[dayIndex];
+      const timeRange = `${hour}:00–${hour + 3}:00`;
+
+      tips.push({
+        type: "quiet_time",
+        icon: Clock,
+        title: "Quiet period identified",
+        description: `Your quietest period is ${dayName} ${timeRange} based on recent redemptions. Consider running a stronger deal during this window to drive traffic.`,
+      });
+    }
+
+    // Tip 2: Top performing deal
+    const topDeal = dealPerf.find(d => d.redemption_count > 0);
+    if (topDeal) {
+      tips.push({
+        type: "top_deal",
+        icon: Trophy,
+        title: "Best performing deal",
+        description: `"${topDeal.title}" is your top performer with ${topDeal.redemption_count} redemptions. Consider keeping it running or creating similar offers.`,
+      });
+    }
+
+    // Tip 3: Underperforming deal (has views but zero redemptions)
+    const underperformer = dealPerf.find(d => d.status === "active" && d.view_count > 5 && d.redemption_count === 0);
+    if (underperformer) {
+      tips.push({
+        type: "underperforming",
+        icon: TrendingDown,
+        title: "Low engagement detected",
+        description: `"${underperformer.title}" has ${underperformer.view_count} views but no redemptions. Try improving the headline, image, or discount level.`,
+      });
+    } else {
+      // Alternative: deal with low conversion
+      const lowConversion = dealPerf.find(d => d.status === "active" && d.view_count > 10 && d.conversion_rate < 5);
+      if (lowConversion) {
+        tips.push({
+          type: "underperforming",
+          icon: AlertCircle,
+          title: "Low conversion rate",
+          description: `"${lowConversion.title}" has a ${lowConversion.conversion_rate.toFixed(1)}% conversion rate. Consider adjusting your offer to make it more compelling.`,
+        });
+      }
+    }
+
+    setSmartTips(tips);
+  };
+
+  const getTimePeriodLabel = () => {
+    switch (timePeriod) {
+      case "week": return "Last 7 days";
+      case "month": return "This month";
+      case "last_month": return "Last month";
     }
   };
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">ROI & Insights</h1>
+          <h1 className="text-3xl font-bold">Insights & ROI</h1>
           <p className="text-muted-foreground">Track your Youngberry performance</p>
         </div>
-        <Tabs value={timeRange} onValueChange={(v) => setTimeRange(v as TimeRange)}>
-          <TabsList>
-            <TabsTrigger value="7d">7 days</TabsTrigger>
-            <TabsTrigger value="30d">30 days</TabsTrigger>
-            <TabsTrigger value="90d">90 days</TabsTrigger>
-            <TabsTrigger value="all">All time</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <Select value={timePeriod} onValueChange={(v) => setTimePeriod(v as TimePeriod)}>
+          <SelectTrigger className="w-[180px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="week">Last 7 days</SelectItem>
+            <SelectItem value="month">This month</SelectItem>
+            <SelectItem value="last_month">Last month</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
-      {/* Top row KPIs */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Redemptions</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalRedemptions}</div>
-            <p className="text-xs text-muted-foreground">{getTimeRangeLabel()}</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Unique Students</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{uniqueStudents}</div>
-            <p className="text-xs text-muted-foreground">Students reached</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Deals</CardTitle>
-            <Target className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{activeDeals}</div>
-            <p className="text-xs text-muted-foreground">Currently running</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Estimated Revenue</CardTitle>
-            <PoundSterling className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {business.avg_ticket_value ? `£${estimatedRevenue.toFixed(2)}` : "—"}
-            </div>
-            <p className="text-xs text-muted-foreground">From Youngberry</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Estimated Discount Given</CardTitle>
-            <Zap className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {business.avg_ticket_value && business.avg_discount_percent ? `£${estimatedDiscount.toFixed(2)}` : "—"}
-            </div>
-            <p className="text-xs text-muted-foreground">Total savings to students</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">ROI</CardTitle>
-            <PercentIcon className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {roi !== null ? `${roi > 0 ? '+' : ''}${roi.toFixed(1)}%` : "—"}
-            </div>
-            <p className="text-xs text-muted-foreground">Return on investment</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {!business.avg_ticket_value && (
-        <Card className="border-amber-500/50 bg-amber-50 dark:bg-amber-950/20">
-          <CardContent className="pt-6">
-            <p className="text-sm">
-              💡 <strong>Set your average ticket value and discount percentage</strong> in Settings to see estimated revenue and ROI.
-            </p>
-          </CardContent>
-        </Card>
+      {loading && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <Card key={i}>
+              <CardContent className="pt-6">
+                <div className="animate-pulse space-y-3">
+                  <div className="h-4 bg-muted rounded w-1/2"></div>
+                  <div className="h-8 bg-muted rounded w-3/4"></div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       )}
 
-      {/* Returning students */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <UserCheck className="h-5 w-5" />
-            <CardTitle>Customer Retention</CardTitle>
-          </div>
-          <CardDescription>Students who returned for more deals</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-3xl font-bold">{repeatStudents} of {uniqueStudents}</div>
-              <p className="text-sm text-muted-foreground mt-1">
-                {repeatPercentage.toFixed(1)}% of students came back at least once
-              </p>
-            </div>
-            <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center">
-              <span className="text-lg font-bold text-primary">{repeatPercentage.toFixed(0)}%</span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {!loading && (
+        <>
+          {/* KPI Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Deal Views</CardTitle>
+                <Eye className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{totalViews.toLocaleString()}</div>
+                <p className="text-xs text-muted-foreground">{getTimePeriodLabel()}</p>
+              </CardContent>
+            </Card>
 
-      {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Redemptions Over Time */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Redemptions Over Time</CardTitle>
-            <CardDescription>{getTimeRangeLabel()}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {redemptionsByDay.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No redemptions in this period</p>
-            ) : (
-              <div className="space-y-2">
-                {redemptionsByDay.map((day) => (
-                  <div key={day.date} className="flex items-center justify-between">
-                    <span className="text-sm">
-                      {new Date(day.date).toLocaleDateString("en-GB", {
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <div className="w-32 bg-secondary h-4 rounded-full overflow-hidden">
-                        <div
-                          className="bg-primary h-full"
-                          style={{
-                            width: `${(day.count / Math.max(...redemptionsByDay.map((d) => d.count))) * 100}%`,
-                          }}
-                        />
-                      </div>
-                      <span className="text-sm font-medium w-8 text-right">{day.count}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Redemptions</CardTitle>
+                <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{totalRedemptions}</div>
+                <p className="text-xs text-muted-foreground">
+                  {totalViews > 0 ? `${((totalRedemptions / totalViews) * 100).toFixed(1)}% conversion` : ""}
+                </p>
+              </CardContent>
+            </Card>
 
-        {/* Day of week pattern */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Busiest Days</CardTitle>
-            <CardDescription>Redemptions by day of week</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {redemptionsByDayOfWeek.every(d => d.count === 0) ? (
-              <p className="text-sm text-muted-foreground">No redemptions in this period</p>
-            ) : (
-              <div className="space-y-2">
-                {redemptionsByDayOfWeek.map((day) => {
-                  const maxCount = Math.max(...redemptionsByDayOfWeek.map((d) => d.count));
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Estimated Revenue</CardTitle>
+                <PoundSterling className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">
+                  {business.avg_ticket_value ? `£${estimatedRevenue.toFixed(2)}` : "—"}
+                </div>
+                <p className="text-xs text-muted-foreground">From Youngberry customers</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Estimated Discount Given</CardTitle>
+                <Percent className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">
+                  {business.avg_ticket_value ? `£${estimatedDiscount.toFixed(2)}` : "—"}
+                </div>
+                <p className="text-xs text-muted-foreground">Total savings to students</p>
+              </CardContent>
+            </Card>
+
+            <Card className="md:col-span-2">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Net Benefit vs £15 Subscription</CardTitle>
+                <TrendingUp className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className={`text-2xl font-bold ${netBenefit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                  {business.avg_ticket_value ? `${netBenefit >= 0 ? '+' : ''}£${netBenefit.toFixed(2)}` : "—"}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Revenue (£{estimatedRevenue.toFixed(2)}) - Discount (£{estimatedDiscount.toFixed(2)}) - Subscription (£15)
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {!business.avg_ticket_value && (
+            <Alert>
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                Set your average ticket value and discount percentage in <strong>Settings</strong> to see estimated revenue and ROI calculations.
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {/* Smart Tips */}
+          {smartTips.length > 0 && (
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Lightbulb className="h-5 w-5 text-primary" />
+                  <CardTitle>Smart Tips (Beta)</CardTitle>
+                </div>
+                <CardDescription>Data-driven insights to improve your deals</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {smartTips.map((tip, index) => {
+                  const Icon = tip.icon;
                   return (
-                    <div key={day.day} className="flex items-center justify-between">
-                      <span className="text-sm font-medium w-12">{day.day}</span>
-                      <div className="flex items-center gap-2 flex-1">
-                        <div className="flex-1 bg-secondary h-4 rounded-full overflow-hidden">
-                          <div
-                            className="bg-primary h-full"
-                            style={{
-                              width: maxCount > 0 ? `${(day.count / maxCount) * 100}%` : '0%',
-                            }}
-                          />
-                        </div>
-                        <span className="text-sm font-medium w-8 text-right">{day.count}</span>
+                    <div key={index} className="flex gap-3 p-3 rounded-lg bg-muted/50">
+                      <div className="mt-1">
+                        <Icon className="h-5 w-5 text-primary" />
+                      </div>
+                      <div>
+                        <p className="font-medium mb-1">{tip.title}</p>
+                        <p className="text-sm text-muted-foreground">{tip.description}</p>
                       </div>
                     </div>
                   );
                 })}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Deal performance table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Deal Performance</CardTitle>
-          <CardDescription>Performance metrics for all your deals</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {dealPerformance.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No deals yet</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Deal</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead className="text-right">Redemptions</TableHead>
-                    <TableHead className="text-right">Students</TableHead>
-                    {business.avg_ticket_value && (
-                      <>
-                        <TableHead className="text-right">Revenue</TableHead>
-                        {business.avg_discount_percent && (
-                          <TableHead className="text-right">Discount Given</TableHead>
-                        )}
-                      </>
-                    )}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {dealPerformance.map((deal) => (
-                    <TableRow key={deal.id}>
-                      <TableCell className="font-medium max-w-[200px]">
-                        <div className="flex items-center gap-2">
-                          {deal.title}
-                          {deal.is_boosted && (
-                            <Badge variant="secondary" className="text-xs">Boosted</Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={deal.status === "active" ? "default" : "secondary"}>
-                          {deal.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{deal.category}</TableCell>
-                      <TableCell className="text-right font-medium">{deal.redemption_count}</TableCell>
-                      <TableCell className="text-right">{deal.unique_students}</TableCell>
-                      {business.avg_ticket_value && (
-                        <>
-                          <TableCell className="text-right">£{deal.estimated_revenue.toFixed(2)}</TableCell>
-                          {business.avg_discount_percent && (
-                            <TableCell className="text-right text-muted-foreground">
-                              £{deal.estimated_discount.toFixed(2)}
-                            </TableCell>
-                          )}
-                        </>
-                      )}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+              </CardContent>
+            </Card>
           )}
-        </CardContent>
-      </Card>
 
-      {/* Deal Calculator */}
-      <DealCalculator />
+          {/* Student Savings Info */}
+          <Alert>
+            <Calendar className="h-4 w-4" />
+            <AlertDescription>
+              <strong>Good to know:</strong> Students see how much they've "Saved with Youngberry" based on your deals. This encourages them to use your offers again and builds loyalty.
+            </AlertDescription>
+          </Alert>
+
+          {/* Deal Performance Table */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Deal Performance</CardTitle>
+              <CardDescription>Performance breakdown for {getTimePeriodLabel().toLowerCase()}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {dealPerformance.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No deals yet. Create your first deal to start tracking performance.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Deal</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Views</TableHead>
+                        <TableHead className="text-right">Redemptions</TableHead>
+                        <TableHead className="text-right">Conversion</TableHead>
+                        <TableHead className="text-right">Est. Revenue</TableHead>
+                        <TableHead className="text-right">Est. Discount</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {dealPerformance.map((deal) => (
+                        <TableRow key={deal.id}>
+                          <TableCell>
+                            <div>
+                              <div className="font-medium">{deal.title}</div>
+                              <div className="text-xs text-muted-foreground">{deal.category}</div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={deal.status === "active" ? "default" : "secondary"}>
+                              {deal.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">{deal.view_count}</TableCell>
+                          <TableCell className="text-right">{deal.redemption_count}</TableCell>
+                          <TableCell className="text-right">
+                            {deal.view_count > 0 ? `${deal.conversion_rate.toFixed(1)}%` : "—"}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {business.avg_ticket_value ? `£${deal.estimated_revenue.toFixed(2)}` : "—"}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {business.avg_ticket_value ? `£${deal.estimated_discount.toFixed(2)}` : "—"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      )}
     </div>
   );
 }
