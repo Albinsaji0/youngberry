@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Sparkles, MapPin, ShoppingBag, Coffee, Utensils, Dumbbell, Scissors, GraduationCap, Gift, Search, PoundSterling, Navigation, Bell } from "lucide-react";
+import { Sparkles, MapPin, ShoppingBag, Coffee, Utensils, Dumbbell, Scissors, GraduationCap, Gift, Search, PoundSterling, Navigation, Bell, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationBell } from "@/components/student/NotificationBell";
@@ -17,6 +17,7 @@ import { DealListSkeleton } from "@/components/student/DealSkeleton";
 import { haversineDistanceMeters, formatDistance } from "@/lib/utils";
 import useEmblaCarousel from "embla-carousel-react";
 import Autoplay from "embla-carousel-autoplay";
+import { EmptyState } from "@/components/ui/empty-state";
 
 interface Deal {
   id: string;
@@ -81,6 +82,7 @@ export default function StudentHome() {
   const [radiusKm, setRadiusKm] = useState<number | null>(null);
   const [totalSavings, setTotalSavings] = useState(0);
   const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -152,6 +154,7 @@ export default function StudentHome() {
 
   const fetchDeals = async () => {
     setLoading(true);
+    setError(null);
     try {
       let query = supabase
         .from("deal")
@@ -222,6 +225,7 @@ export default function StudentHome() {
       setDeals(transformedDeals);
     } catch (error) {
       console.error("Error fetching deals:", error);
+      setError("Couldn't load deals. Please check your connection and try again.");
       toast({
         title: "Error",
         description: "Couldn't load deals. Please try again.",
@@ -574,10 +578,35 @@ export default function StudentHome() {
         {/* Regular Deals by Category */}
         {loading ? (
           <DealListSkeleton count={6} />
+        ) : error ? (
+          <EmptyState
+            icon={<RefreshCw className="h-12 w-12" />}
+            title="Couldn't load deals"
+            description={error}
+            action={{
+              label: "Retry",
+              onClick: fetchDeals,
+            }}
+          />
+        ) : regularDeals.length === 0 && boostedDeals.length === 0 ? (
+          <EmptyState
+            icon={<Search className="h-12 w-12" />}
+            title="No deals match your filters"
+            description="Try increasing distance, changing category, or adjusting your search criteria."
+            action={{
+              label: "Clear Filters",
+              onClick: () => {
+                setSelectedCategory(null);
+                setSearchQuery("");
+                setValidNowOnly(false);
+                setRadiusKm(null);
+              },
+            }}
+          />
         ) : regularDeals.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground">
-            <p className="font-medium">No deals match these filters</p>
-            <p className="text-sm mt-2">Try changing your search, category, or distance filters.</p>
+            <p className="font-medium">All deals are boosted!</p>
+            <p className="text-sm mt-2">Check out the boosted deals above.</p>
           </div>
         ) : (
           <div className="space-y-8">

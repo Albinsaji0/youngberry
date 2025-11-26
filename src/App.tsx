@@ -13,10 +13,15 @@ import CategoryDeals from "./pages/student/CategoryDeals";
 import StudentMapView from "./pages/student/MapView";
 import StudentIDPage from "./pages/student/IDPage";
 import StudentSettings from "./pages/student/Settings";
+import StudentProfile from "./pages/student/Profile";
+import StudentFavourites from "./pages/student/Favourites";
+import StudentFAQ from "./pages/student/FAQ";
 import DealDetail from "./pages/student/DealDetail";
 import StudentOrderMenu from "./pages/student/OrderMenu";
 import StudentOrders from "./pages/student/Orders";
 import StudentOrderDetail from "./pages/student/OrderDetail";
+import TermsPage from "./pages/legal/Terms";
+import PrivacyPage from "./pages/legal/Privacy";
 import { BusinessLayout } from "./components/business/BusinessLayout";
 import BusinessDashboard from "./pages/business/Dashboard";
 import NewDeal from "./pages/business/NewDeal";
@@ -66,10 +71,17 @@ const App = () => (
           <Route path="/student/categories/:category" element={<ProtectedRoute allowedRoles={["student"]}><CategoryDeals /></ProtectedRoute>} />
           <Route path="/student/map" element={<ProtectedRoute allowedRoles={["student"]}><StudentMapView /></ProtectedRoute>} />
           <Route path="/student/id" element={<ProtectedRoute allowedRoles={["student"]}><StudentIDPage /></ProtectedRoute>} />
+          <Route path="/student/profile" element={<ProtectedRoute allowedRoles={["student"]}><StudentProfile /></ProtectedRoute>} />
+          <Route path="/student/favourites" element={<ProtectedRoute allowedRoles={["student"]}><StudentFavourites /></ProtectedRoute>} />
+          <Route path="/student/faq" element={<ProtectedRoute allowedRoles={["student"]}><StudentFAQ /></ProtectedRoute>} />
           <Route path="/student/settings" element={<ProtectedRoute allowedRoles={["student"]}><StudentSettings /></ProtectedRoute>} />
           <Route path="/student/order" element={<ProtectedRoute allowedRoles={["student"]}><StudentOrderMenu /></ProtectedRoute>} />
           <Route path="/student/orders" element={<ProtectedRoute allowedRoles={["student"]}><StudentOrders /></ProtectedRoute>} />
           <Route path="/student/orders/:id" element={<ProtectedRoute allowedRoles={["student"]}><StudentOrderDetail /></ProtectedRoute>} />
+          
+          {/* Legal pages */}
+          <Route path="/legal/terms" element={<TermsPage />} />
+          <Route path="/legal/privacy" element={<PrivacyPage />} />
           
           <Route path="/business" element={<ProtectedRoute allowedRoles={["business"]}><BusinessLayout /></ProtectedRoute>}>
             <Route path="dashboard" element={<BusinessDashboard />} />

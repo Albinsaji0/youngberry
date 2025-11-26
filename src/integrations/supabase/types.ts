@@ -726,8 +726,10 @@ export type Database = {
           email: string
           id: string
           is_suspended: boolean
+          phone_number: string | null
           suspended_at: string | null
           suspended_reason: string | null
+          university: string | null
           updated_at: string
           user_id: string
         }
@@ -736,8 +738,10 @@ export type Database = {
           email: string
           id?: string
           is_suspended?: boolean
+          phone_number?: string | null
           suspended_at?: string | null
           suspended_reason?: string | null
+          university?: string | null
           updated_at?: string
           user_id: string
         }
@@ -746,8 +750,10 @@ export type Database = {
           email?: string
           id?: string
           is_suspended?: boolean
+          phone_number?: string | null
           suspended_at?: string | null
           suspended_reason?: string | null
+          university?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -833,31 +839,73 @@ export type Database = {
           },
         ]
       }
+      student_preferences: {
+        Row: {
+          created_at: string | null
+          default_distance_km: number | null
+          id: string
+          notify_favourite_deals: boolean | null
+          notify_new_deals: boolean | null
+          notify_updates: boolean | null
+          updated_at: string | null
+          use_location: boolean | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string | null
+          default_distance_km?: number | null
+          id?: string
+          notify_favourite_deals?: boolean | null
+          notify_new_deals?: boolean | null
+          notify_updates?: boolean | null
+          updated_at?: string | null
+          use_location?: boolean | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string | null
+          default_distance_km?: number | null
+          id?: string
+          notify_favourite_deals?: boolean | null
+          notify_new_deals?: boolean | null
+          notify_updates?: boolean | null
+          updated_at?: string | null
+          use_location?: boolean | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       support_request: {
         Row: {
-          business_id: string
+          business_id: string | null
           created_at: string
           id: string
           message: string
+          role: string | null
           status: string
+          student_user_id: string | null
           subject: string
           updated_at: string
         }
         Insert: {
-          business_id: string
+          business_id?: string | null
           created_at?: string
           id?: string
           message: string
+          role?: string | null
           status?: string
+          student_user_id?: string | null
           subject: string
           updated_at?: string
         }
         Update: {
-          business_id?: string
+          business_id?: string | null
           created_at?: string
           id?: string
           message?: string
+          role?: string | null
           status?: string
+          student_user_id?: string | null
           subject?: string
           updated_at?: string
         }
