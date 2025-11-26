@@ -307,6 +307,25 @@ export default function StudentHome() {
   const boostedDeals = filterDeals(activeBoostedDeals);
   const regularDeals = filterDeals(deals.filter((deal) => !activeBoostedDeals.includes(deal)));
 
+  // Group regular deals by category
+  const dealsByCategory: Record<string, Deal[]> = {};
+  regularDeals.forEach((deal) => {
+    const category = deal.category || "Other";
+    if (!dealsByCategory[category]) {
+      dealsByCategory[category] = [];
+    }
+    dealsByCategory[category].push(deal);
+  });
+
+  // Define category order
+  const categoryOrder = ["Food", "Entertainment", "Groceries"];
+  const sortedCategories = [
+    ...categoryOrder.filter(cat => dealsByCategory[cat]),
+    ...Object.keys(dealsByCategory)
+      .filter(cat => !categoryOrder.includes(cat))
+      .sort()
+  ];
+
   return (
     <div className="min-h-screen bg-background pb-20">
       <div className="max-w-5xl mx-auto px-4 py-6">
@@ -529,75 +548,86 @@ export default function StudentHome() {
           </div>
         )}
 
-        {/* All Deals */}
-        <div className="mb-6">
-          <h2 className="text-xl font-bold mb-4">
-            {selectedCategory ? `${selectedCategory} Deals` : "All Deals"}
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {regularDeals.length === 0 ? (
-              <div className="col-span-full text-center py-12 text-muted-foreground">
-                <p className="font-medium">No deals match these filters</p>
-                <p className="text-sm mt-2">Try changing your search, category, or distance filters.</p>
-              </div>
-            ) : (
-              regularDeals.map((deal) => {
-                return (
-                  <Link to={`/student/deals/${deal.id}`} key={deal.id}>
-                    <Card className="transition-all hover:shadow-lg cursor-pointer h-full overflow-hidden">
-                      {deal.image_url && (
-                        <div className="aspect-video w-full overflow-hidden bg-muted">
-                          <img
-                            src={deal.image_url}
-                            alt={deal.image_alt || deal.title}
-                            className="w-full h-full object-cover"
-                            onError={(e) => {
-                              e.currentTarget.style.display = 'none';
-                            }}
-                          />
-                        </div>
-                      )}
-                      <CardHeader className="pb-3">
-                        <div className="flex items-center gap-2 mb-2">
-                          {(deal.discount_percent || deal.discount_amount) && (
-                            <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">
-                              {deal.discount_amount 
-                                ? `£${deal.discount_amount} OFF` 
-                                : `${deal.discount_percent}% OFF`}
-                            </Badge>
-                          )}
-                        </div>
-                        <CardTitle className="text-lg line-clamp-2">{deal.title}</CardTitle>
-                        {deal.description && (
-                          <CardDescription className="line-clamp-2">
-                            {deal.description}
-                          </CardDescription>
-                        )}
-                      </CardHeader>
-                      <CardContent>
-                        <div className="flex items-center gap-1 text-sm text-muted-foreground mb-2">
-                          <MapPin className="h-3 w-3" />
-                          <span className="truncate">{deal.business.name}</span>
-                        </div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <Badge variant="secondary">{deal.category}</Badge>
-                          {deal.business.postcode_area && (
-                            <Badge variant="outline">{deal.business.postcode_area}</Badge>
-                          )}
-                          {deal.distance_meters !== undefined && deal.distance_meters !== null && (
-                            <span className="text-xs text-muted-foreground">
-                              {formatDistance(deal.distance_meters)}
-                            </span>
-                          )}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </Link>
-                );
-              })
-            )}
+        {/* Category Rows */}
+        {regularDeals.length === 0 ? (
+          <div className="text-center py-12 text-muted-foreground">
+            <p className="font-medium">No deals match these filters</p>
+            <p className="text-sm mt-2">Try changing your search, category, or distance filters.</p>
           </div>
-        </div>
+        ) : (
+          <div className="space-y-8">
+            {sortedCategories.map((category) => {
+              const categoryDeals = dealsByCategory[category];
+              if (!categoryDeals || categoryDeals.length === 0) return null;
+
+              return (
+                <div key={category}>
+                  <h2 className="text-xl font-bold mb-4">{category}</h2>
+                  <div className="relative">
+                    <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide snap-x snap-mandatory">
+                      {categoryDeals.map((deal) => (
+                        <Link 
+                          to={`/student/deals/${deal.id}`} 
+                          key={deal.id} 
+                          className="flex-shrink-0 w-[280px] sm:w-[320px] snap-start"
+                        >
+                          <Card className="transition-all hover:shadow-lg cursor-pointer h-full overflow-hidden">
+                            {deal.image_url && (
+                              <div className="aspect-video w-full overflow-hidden bg-muted">
+                                <img
+                                  src={deal.image_url}
+                                  alt={deal.image_alt || deal.title}
+                                  className="w-full h-full object-cover"
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = 'none';
+                                  }}
+                                />
+                              </div>
+                            )}
+                            <CardHeader className="pb-3">
+                              <div className="flex items-center gap-2 mb-2">
+                                {(deal.discount_percent || deal.discount_amount) && (
+                                  <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">
+                                    {deal.discount_amount 
+                                      ? `£${deal.discount_amount} OFF` 
+                                      : `${deal.discount_percent}% OFF`}
+                                  </Badge>
+                                )}
+                              </div>
+                              <CardTitle className="text-lg line-clamp-2">{deal.title}</CardTitle>
+                              {deal.description && (
+                                <CardDescription className="line-clamp-2">
+                                  {deal.description}
+                                </CardDescription>
+                              )}
+                            </CardHeader>
+                            <CardContent>
+                              <div className="flex items-center gap-1 text-sm text-muted-foreground mb-2">
+                                <MapPin className="h-3 w-3" />
+                                <span className="truncate">{deal.business.name}</span>
+                              </div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <Badge variant="secondary">{deal.category}</Badge>
+                                {deal.business.postcode_area && (
+                                  <Badge variant="outline">{deal.business.postcode_area}</Badge>
+                                )}
+                                {deal.distance_meters !== undefined && deal.distance_meters !== null && (
+                                  <span className="text-xs text-muted-foreground">
+                                    {formatDistance(deal.distance_meters)}
+                                  </span>
+                                )}
+                              </div>
+                            </CardContent>
+                          </Card>
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
       <BottomNav />
     </div>
