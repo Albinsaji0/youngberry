@@ -466,7 +466,7 @@ export default function StudentHome() {
                     (!deal.boost_expires_at || new Date(deal.boost_expires_at) > new Date());
 
                   return (
-                    <Link to={`/student/deal/${deal.id}`} key={deal.id} className="flex-shrink-0 w-[300px]">
+                    <Link to={`/student/deals/${deal.id}`} key={deal.id} className="flex-shrink-0 w-[300px]">
                       <Card className="transition-all hover:shadow-lg cursor-pointer h-full overflow-hidden">
                         {deal.image_url && (
                           <div className="aspect-video w-full overflow-hidden bg-muted">
@@ -543,7 +543,7 @@ export default function StudentHome() {
             ) : (
               regularDeals.map((deal) => {
                 return (
-                  <Link to={`/student/deal/${deal.id}`} key={deal.id}>
+                  <Link to={`/student/deals/${deal.id}`} key={deal.id}>
                     <Card className="transition-all hover:shadow-lg cursor-pointer h-full overflow-hidden">
                       {deal.image_url && (
                         <div className="aspect-video w-full overflow-hidden bg-muted">
