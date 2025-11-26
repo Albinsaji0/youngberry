@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check, Heart, Clock, ChevronLeft, ChevronRight, AlertCircle } from "lucide-react";
+import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check, Heart, Clock, ChevronLeft, ChevronRight, AlertCircle, CheckCircle } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import useEmblaCarousel from "embla-carousel-react";
 
@@ -42,6 +42,7 @@ interface Deal {
     opening_hours: any;
     latitude: number | null;
     longitude: number | null;
+    is_verified: boolean;
   };
 }
 
@@ -94,7 +95,8 @@ export default function DealDetail() {
             postcode_area,
             opening_hours,
             latitude,
-            longitude
+            longitude,
+            is_verified
           )
         `)
         .eq("id", id)
@@ -556,7 +558,15 @@ export default function DealDetail() {
         {/* Business Info */}
         <div>
           <div className="flex items-start justify-between mb-2">
-            <h1 className="text-3xl font-bold">{deal.business.name}</h1>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-3xl font-bold">{deal.business.name}</h1>
+              {deal.business.is_verified && (
+                <Badge variant="secondary" className="gap-1">
+                  <CheckCircle className="h-3 w-3" />
+                  Verified
+                </Badge>
+              )}
+            </div>
             {businessOpen !== null && (
               <Badge variant={businessOpen ? "default" : "secondary"} className="mt-1">
                 <Clock className="h-3 w-3 mr-1" />
