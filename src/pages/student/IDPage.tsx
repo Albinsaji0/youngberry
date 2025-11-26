@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Receipt, TrendingUp, User, Mail, GraduationCap, PoundSterling, Sparkles } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { EmptyState } from "@/components/ui/empty-state";
 
 interface Redemption {
   id: string;
@@ -308,11 +309,15 @@ export default function StudentIDPage() {
                 ))}
               </div>
             ) : redemptions.length === 0 ? (
-              <div className="text-center py-12 text-muted-foreground">
-                <div className="text-5xl mb-4">🎉</div>
-                <p className="font-medium">You haven't redeemed any deals yet.</p>
-                <p className="text-sm mt-2">Grab your first discount from the Home tab and start saving!</p>
-              </div>
+              <EmptyState
+                icon={<Receipt className="h-12 w-12" />}
+                title="You haven't redeemed any offers yet"
+                description="Find a deal and redeem it to start saving and see your redemption history here."
+                action={{
+                  label: "Find Deals",
+                  onClick: () => navigate("/student/home"),
+                }}
+              />
             ) : (
               <div className="space-y-6">
                 {Object.entries(redemptionsByMonth).map(([monthKey, monthRedemptions]) => (
