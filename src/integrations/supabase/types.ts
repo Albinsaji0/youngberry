@@ -143,6 +143,7 @@ export type Database = {
           boost_expires_at: string | null
           business_id: string
           category: string
+          cooldown_days: number | null
           created_at: string
           days_of_week: number[] | null
           description: string | null
@@ -150,14 +151,18 @@ export type Database = {
           discount_percent: number | null
           end_date: string | null
           end_time: string | null
+          exclusions_text: string | null
           id: string
           image_alt: string | null
           image_url: string | null
+          image_urls: string[] | null
           is_boosted: boolean
+          max_redemptions_per_student: number | null
           redemption_count: number
           start_date: string | null
           start_time: string | null
           status: string
+          tags: string[] | null
           title: string
           updated_at: string
           view_count: number
@@ -167,6 +172,7 @@ export type Database = {
           boost_expires_at?: string | null
           business_id: string
           category: string
+          cooldown_days?: number | null
           created_at?: string
           days_of_week?: number[] | null
           description?: string | null
@@ -174,14 +180,18 @@ export type Database = {
           discount_percent?: number | null
           end_date?: string | null
           end_time?: string | null
+          exclusions_text?: string | null
           id?: string
           image_alt?: string | null
           image_url?: string | null
+          image_urls?: string[] | null
           is_boosted?: boolean
+          max_redemptions_per_student?: number | null
           redemption_count?: number
           start_date?: string | null
           start_time?: string | null
           status?: string
+          tags?: string[] | null
           title: string
           updated_at?: string
           view_count?: number
@@ -191,6 +201,7 @@ export type Database = {
           boost_expires_at?: string | null
           business_id?: string
           category?: string
+          cooldown_days?: number | null
           created_at?: string
           days_of_week?: number[] | null
           description?: string | null
@@ -198,14 +209,18 @@ export type Database = {
           discount_percent?: number | null
           end_date?: string | null
           end_time?: string | null
+          exclusions_text?: string | null
           id?: string
           image_alt?: string | null
           image_url?: string | null
+          image_urls?: string[] | null
           is_boosted?: boolean
+          max_redemptions_per_student?: number | null
           redemption_count?: number
           start_date?: string | null
           start_time?: string | null
           status?: string
+          tags?: string[] | null
           title?: string
           updated_at?: string
           view_count?: number
@@ -264,6 +279,45 @@ export type Database = {
           },
           {
             foreignKeyName: "deal_report_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      favourite: {
+        Row: {
+          business_id: string | null
+          created_at: string
+          deal_id: string | null
+          id: string
+          user_id: string
+        }
+        Insert: {
+          business_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          id?: string
+          user_id: string
+        }
+        Update: {
+          business_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "favourite_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "business"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "favourite_deal_id_fkey"
             columns: ["deal_id"]
             isOneToOne: false
             referencedRelation: "deal"
@@ -374,6 +428,57 @@ export type Database = {
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "business"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification: {
+        Row: {
+          body: string | null
+          business_id: string | null
+          created_at: string
+          deal_id: string | null
+          id: string
+          read_at: string | null
+          title: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          body?: string | null
+          business_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          id?: string
+          read_at?: string | null
+          title: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          business_id?: string | null
+          created_at?: string
+          deal_id?: string | null
+          id?: string
+          read_at?: string | null
+          title?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "business"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deal"
             referencedColumns: ["id"]
           },
         ]

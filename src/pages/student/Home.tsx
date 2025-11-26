@@ -8,9 +8,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Sparkles, MapPin, ShoppingBag, Coffee, Utensils, Dumbbell, Scissors, GraduationCap, Gift, Search, PoundSterling, Navigation } from "lucide-react";
+import { Sparkles, MapPin, ShoppingBag, Coffee, Utensils, Dumbbell, Scissors, GraduationCap, Gift, Search, PoundSterling, Navigation, Bell } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
+import { NotificationBell } from "@/components/student/NotificationBell";
+import { NotificationDrawer } from "@/components/student/NotificationDrawer";
+import { DealListSkeleton } from "@/components/student/DealSkeleton";
 import { haversineDistanceMeters, formatDistance } from "@/lib/utils";
 import useEmblaCarousel from "embla-carousel-react";
 import Autoplay from "embla-carousel-autoplay";
@@ -77,6 +80,7 @@ export default function StudentHome() {
   const [studentLocation, setStudentLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [radiusKm, setRadiusKm] = useState<number | null>(null);
   const [totalSavings, setTotalSavings] = useState(0);
+  const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -329,6 +333,17 @@ export default function StudentHome() {
   return (
     <div className="min-h-screen bg-background pb-20">
       <div className="max-w-5xl mx-auto px-4 py-6">
+        {/* Header with notifications */}
+        <div className="flex items-center justify-between mb-4">
+          <h1 className="text-2xl font-bold">Discover Deals</h1>
+          <NotificationBell onClick={() => setNotificationDrawerOpen(true)} />
+        </div>
+
+        <NotificationDrawer 
+          open={notificationDrawerOpen} 
+          onOpenChange={setNotificationDrawerOpen}
+        />
+
         {/* Savings Banner */}
         {totalSavings > 0 ? (
           <Card className="mb-4 bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20">
@@ -471,7 +486,15 @@ export default function StudentHome() {
         </div>
 
         {/* Boosted Deals */}
-        {boostedDeals.length > 0 && (
+        {loading ? (
+          <div className="mb-8">
+            <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-primary" />
+              Boosted Deals
+            </h2>
+            <DealListSkeleton count={3} />
+          </div>
+        ) : boostedDeals.length > 0 && (
           <div className="mb-8">
             <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-primary" />
@@ -548,8 +571,10 @@ export default function StudentHome() {
           </div>
         )}
 
-        {/* Category Rows */}
-        {regularDeals.length === 0 ? (
+        {/* Regular Deals by Category */}
+        {loading ? (
+          <DealListSkeleton count={6} />
+        ) : regularDeals.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground">
             <p className="font-medium">No deals match these filters</p>
             <p className="text-sm mt-2">Try changing your search, category, or distance filters.</p>
