@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check } from "lucide-react";
+import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check, ShoppingBag } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 interface Deal {
@@ -25,6 +25,7 @@ interface Deal {
     city: string | null;
     postcode: string | null;
     postcode_area: string | null;
+    supports_orders: boolean;
   };
 }
 
@@ -56,7 +57,8 @@ export default function DealDetail() {
             address,
             city,
             postcode,
-            postcode_area
+            postcode_area,
+            supports_orders
           )
         `)
         .eq("id", id)
@@ -274,6 +276,18 @@ export default function DealDetail() {
 
         {/* Action Buttons */}
         <div className="space-y-3">
+          {/* Order for Pickup - Food businesses only */}
+          {deal.business.supports_orders && (
+            <Button
+              onClick={() => navigate(`/student/order?businessId=${deal.business.id}&dealId=${deal.id}`)}
+              className="w-full"
+              size="lg"
+            >
+              <ShoppingBag className="h-5 w-5 mr-2" />
+              Order for Pickup
+            </Button>
+          )}
+
           <Button
             variant="outline"
             onClick={handleGenerateCode}

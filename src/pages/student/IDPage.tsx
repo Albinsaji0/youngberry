@@ -1,10 +1,12 @@
 import { BottomNav } from "@/components/student/BottomNav";
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Receipt, TrendingUp, User, Mail, GraduationCap, PoundSterling, Sparkles } from "lucide-react";
+import { Receipt, TrendingUp, User, Mail, GraduationCap, PoundSterling, Sparkles, ShoppingBag } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 interface Redemption {
@@ -33,6 +35,7 @@ interface CategorySavings {
 }
 
 export default function StudentIDPage() {
+  const navigate = useNavigate();
   const [redemptions, setRedemptions] = useState<Redemption[]>([]);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -174,6 +177,21 @@ export default function StudentIDPage() {
                 Verified Student
               </Badge>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Quick Actions */}
+        <Card className="mb-6">
+          <CardContent className="pt-6">
+            <Button 
+              onClick={() => navigate("/student/orders")}
+              variant="outline"
+              className="w-full"
+              size="lg"
+            >
+              <ShoppingBag className="h-5 w-5 mr-2" />
+              View My Orders
+            </Button>
           </CardContent>
         </Card>
 
