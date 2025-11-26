@@ -37,6 +37,12 @@ import NewBusiness from "./pages/admin/NewBusiness";
 import AdminReports from "./pages/admin/Reports";
 import AdminBusinessDeals from "./pages/admin/BusinessDeals";
 import AdminEditBusiness from "./pages/admin/EditBusiness";
+import AdminUsers from "./pages/admin/Users";
+import AdminAllDeals from "./pages/admin/AllDeals";
+import AdminCategories from "./pages/admin/Categories";
+import AdminSettings from "./pages/admin/Settings";
+import AdminAuditLog from "./pages/admin/AuditLog";
+import AdminAnnouncements from "./pages/admin/Announcements";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -82,11 +88,17 @@ const App = () => (
           </Route>
           
           <Route path="/admin/dashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboard /></ProtectedRoute>} />
+          <Route path="/admin/users" element={<ProtectedRoute allowedRoles={["admin"]}><AdminUsers /></ProtectedRoute>} />
           <Route path="/admin/businesses" element={<ProtectedRoute allowedRoles={["admin"]}><AdminBusinesses /></ProtectedRoute>} />
           <Route path="/admin/businesses/new" element={<ProtectedRoute allowedRoles={["admin"]}><NewBusiness /></ProtectedRoute>} />
           <Route path="/admin/businesses/:id/deals" element={<ProtectedRoute allowedRoles={["admin"]}><AdminBusinessDeals /></ProtectedRoute>} />
           <Route path="/admin/businesses/:id/edit" element={<ProtectedRoute allowedRoles={["admin"]}><AdminEditBusiness /></ProtectedRoute>} />
+          <Route path="/admin/deals" element={<ProtectedRoute allowedRoles={["admin"]}><AdminAllDeals /></ProtectedRoute>} />
           <Route path="/admin/reports" element={<ProtectedRoute allowedRoles={["admin"]}><AdminReports /></ProtectedRoute>} />
+          <Route path="/admin/categories" element={<ProtectedRoute allowedRoles={["admin"]}><AdminCategories /></ProtectedRoute>} />
+          <Route path="/admin/settings" element={<ProtectedRoute allowedRoles={["admin"]}><AdminSettings /></ProtectedRoute>} />
+          <Route path="/admin/audit-log" element={<ProtectedRoute allowedRoles={["admin"]}><AdminAuditLog /></ProtectedRoute>} />
+          <Route path="/admin/announcements" element={<ProtectedRoute allowedRoles={["admin"]}><AdminAnnouncements /></ProtectedRoute>} />
           
           <Route path="*" element={<NotFound />} />
         </Routes>

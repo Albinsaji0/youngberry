@@ -38,6 +38,63 @@ export type Database = {
         }
         Relationships: []
       }
+      areas: {
+        Row: {
+          created_at: string
+          friendly_name: string | null
+          id: string
+          is_active: boolean
+          postcode_area: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          friendly_name?: string | null
+          id?: string
+          is_active?: boolean
+          postcode_area: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          friendly_name?: string | null
+          id?: string
+          is_active?: boolean
+          postcode_area?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      audit_log: {
+        Row: {
+          action_type: string
+          admin_user_id: string
+          created_at: string
+          entity_id: string | null
+          entity_type: string
+          id: string
+          metadata: Json | null
+        }
+        Insert: {
+          action_type: string
+          admin_user_id: string
+          created_at?: string
+          entity_id?: string | null
+          entity_type: string
+          id?: string
+          metadata?: Json | null
+        }
+        Update: {
+          action_type?: string
+          admin_user_id?: string
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string
+          id?: string
+          metadata?: Json | null
+        }
+        Relationships: []
+      }
       boost_transaction: {
         Row: {
           amount_paid: number | null
@@ -96,6 +153,7 @@ export type Database = {
           city: string | null
           created_at: string
           id: string
+          is_suspended: boolean
           latitude: number | null
           logo_url: string | null
           longitude: number | null
@@ -108,6 +166,8 @@ export type Database = {
           postcode_prefix: string | null
           supports_bookings: boolean
           supports_orders: boolean
+          suspended_at: string | null
+          suspended_reason: string | null
           updated_at: string
           website_url: string | null
         }
@@ -120,6 +180,7 @@ export type Database = {
           city?: string | null
           created_at?: string
           id?: string
+          is_suspended?: boolean
           latitude?: number | null
           logo_url?: string | null
           longitude?: number | null
@@ -132,6 +193,8 @@ export type Database = {
           postcode_prefix?: string | null
           supports_bookings?: boolean
           supports_orders?: boolean
+          suspended_at?: string | null
+          suspended_reason?: string | null
           updated_at?: string
           website_url?: string | null
         }
@@ -144,6 +207,7 @@ export type Database = {
           city?: string | null
           created_at?: string
           id?: string
+          is_suspended?: boolean
           latitude?: number | null
           logo_url?: string | null
           longitude?: number | null
@@ -156,8 +220,40 @@ export type Database = {
           postcode_prefix?: string | null
           supports_bookings?: boolean
           supports_orders?: boolean
+          suspended_at?: string | null
+          suspended_reason?: string | null
           updated_at?: string
           website_url?: string | null
+        }
+        Relationships: []
+      }
+      categories: {
+        Row: {
+          created_at: string
+          display_name: string
+          display_order: number
+          id: string
+          is_active: boolean
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          display_name: string
+          display_order?: number
+          id?: string
+          is_active?: boolean
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          display_order?: number
+          id?: string
+          is_active?: boolean
+          name?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -182,6 +278,7 @@ export type Database = {
           image_url: string | null
           image_urls: string[] | null
           is_boosted: boolean
+          is_featured: boolean
           max_redemptions_per_student: number | null
           max_total_redemptions: number | null
           redemption_count: number
@@ -214,6 +311,7 @@ export type Database = {
           image_url?: string | null
           image_urls?: string[] | null
           is_boosted?: boolean
+          is_featured?: boolean
           max_redemptions_per_student?: number | null
           max_total_redemptions?: number | null
           redemption_count?: number
@@ -246,6 +344,7 @@ export type Database = {
           image_url?: string | null
           image_urls?: string[] | null
           is_boosted?: boolean
+          is_featured?: boolean
           max_redemptions_per_student?: number | null
           max_total_redemptions?: number | null
           redemption_count?: number
@@ -421,6 +520,33 @@ export type Database = {
           },
         ]
       }
+      global_settings: {
+        Row: {
+          description: string | null
+          id: string
+          setting_key: string
+          setting_value: Json
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          description?: string | null
+          id?: string
+          setting_key: string
+          setting_value: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          description?: string | null
+          id?: string
+          setting_key?: string
+          setting_value?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       menu_item: {
         Row: {
           business_id: string
@@ -566,6 +692,9 @@ export type Database = {
           created_at: string
           email: string
           id: string
+          is_suspended: boolean
+          suspended_at: string | null
+          suspended_reason: string | null
           updated_at: string
           user_id: string
         }
@@ -573,6 +702,9 @@ export type Database = {
           created_at?: string
           email: string
           id?: string
+          is_suspended?: boolean
+          suspended_at?: string | null
+          suspended_reason?: string | null
           updated_at?: string
           user_id: string
         }
@@ -580,6 +712,9 @@ export type Database = {
           created_at?: string
           email?: string
           id?: string
+          is_suspended?: boolean
+          suspended_at?: string | null
+          suspended_reason?: string | null
           updated_at?: string
           user_id?: string
         }
