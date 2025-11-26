@@ -11,7 +11,6 @@ export default function NewBusiness() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [businessName, setBusinessName] = useState("");
-  const [category, setCategory] = useState("other");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
   const [postcode, setPostcode] = useState("");
@@ -45,17 +44,10 @@ export default function NewBusiness() {
 
       if (roleError) throw roleError;
 
-      // Determine feature flags based on category
-      const supportsOrders = category === "food";
-      const supportsBookings = category === "salon" || category === "barber";
-
       // Create business record
       const { error: businessError } = await supabase.from("business").insert({
         owner_user_id: authData.user.id,
         name: businessName,
-        category,
-        supports_orders: supportsOrders,
-        supports_bookings: supportsBookings,
         address,
         city,
         postcode,
@@ -118,20 +110,6 @@ export default function NewBusiness() {
                   onChange={(e) => setBusinessName(e.target.value)}
                   required
                 />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="category">Business Category</Label>
-                <select
-                  id="category"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                >
-                  <option value="food">Food & Drink</option>
-                  <option value="salon">Salon / Hair / Beauty</option>
-                  <option value="barber">Barbershop</option>
-                  <option value="other">Other</option>
-                </select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="address">Address</Label>
