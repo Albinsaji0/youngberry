@@ -8,12 +8,27 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { ProfileCompleteness } from "@/components/business/ProfileCompleteness";
+import { DashboardTips } from "@/components/business/DashboardTips";
 import { Target, TrendingUp, Zap, Edit, Pause, Play, Trash2 } from "lucide-react";
 
 interface Business {
   id: string;
   name: string;
   boost_credits: number;
+  logo_url: string | null;
+  banner_url: string | null;
+  address: string | null;
+  city: string | null;
+  postcode: string | null;
+  postcode_area: string | null;
+  category: string | null;
+  tags: string[] | null;
+  opening_hours: any;
+  phone_number: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  is_verified: boolean;
 }
 
 interface Deal {
@@ -207,9 +222,15 @@ export default function BusinessDashboard() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Deals</h1>
+        <h1 className="text-3xl font-bold">Dashboard</h1>
         <p className="text-muted-foreground">Manage your student deals</p>
       </div>
+
+      {/* Profile Completeness */}
+      <ProfileCompleteness business={business} />
+
+      {/* Tips */}
+      <DashboardTips business={business} deals={deals} />
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

@@ -148,12 +148,14 @@ export type Database = {
           address: string | null
           avg_discount_percent: number | null
           avg_ticket_value: number | null
+          banner_url: string | null
           boost_credits: number
           category: string | null
           city: string | null
           created_at: string
           id: string
           is_suspended: boolean
+          is_verified: boolean | null
           latitude: number | null
           logo_url: string | null
           longitude: number | null
@@ -168,6 +170,7 @@ export type Database = {
           supports_orders: boolean
           suspended_at: string | null
           suspended_reason: string | null
+          tags: string[] | null
           updated_at: string
           website_url: string | null
         }
@@ -175,12 +178,14 @@ export type Database = {
           address?: string | null
           avg_discount_percent?: number | null
           avg_ticket_value?: number | null
+          banner_url?: string | null
           boost_credits?: number
           category?: string | null
           city?: string | null
           created_at?: string
           id?: string
           is_suspended?: boolean
+          is_verified?: boolean | null
           latitude?: number | null
           logo_url?: string | null
           longitude?: number | null
@@ -195,6 +200,7 @@ export type Database = {
           supports_orders?: boolean
           suspended_at?: string | null
           suspended_reason?: string | null
+          tags?: string[] | null
           updated_at?: string
           website_url?: string | null
         }
@@ -202,12 +208,14 @@ export type Database = {
           address?: string | null
           avg_discount_percent?: number | null
           avg_ticket_value?: number | null
+          banner_url?: string | null
           boost_credits?: number
           category?: string | null
           city?: string | null
           created_at?: string
           id?: string
           is_suspended?: boolean
+          is_verified?: boolean | null
           latitude?: number | null
           logo_url?: string | null
           longitude?: number | null
@@ -222,6 +230,7 @@ export type Database = {
           supports_orders?: boolean
           suspended_at?: string | null
           suspended_reason?: string | null
+          tags?: string[] | null
           updated_at?: string
           website_url?: string | null
         }
@@ -877,10 +886,12 @@ export type Database = {
       }
       support_request: {
         Row: {
+          admin_response: string | null
           business_id: string | null
           created_at: string
           id: string
           message: string
+          resolved_at: string | null
           role: string | null
           status: string
           student_user_id: string | null
@@ -888,10 +899,12 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          admin_response?: string | null
           business_id?: string | null
           created_at?: string
           id?: string
           message: string
+          resolved_at?: string | null
           role?: string | null
           status?: string
           student_user_id?: string | null
@@ -899,10 +912,12 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          admin_response?: string | null
           business_id?: string | null
           created_at?: string
           id?: string
           message?: string
+          resolved_at?: string | null
           role?: string | null
           status?: string
           student_user_id?: string | null

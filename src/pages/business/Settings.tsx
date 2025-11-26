@@ -4,32 +4,44 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Loader2, Upload } from "lucide-react";
+import { OpeningHoursEditor } from "@/components/business/OpeningHoursEditor";
+import { Loader2, Upload, CheckCircle, X } from "lucide-react";
 
 interface Business {
   id: string;
   name: string;
   address: string | null;
+  city: string | null;
+  postcode: string | null;
   postcode_area: string | null;
   logo_url: string | null;
+  banner_url: string | null;
   category: string | null;
+  tags: string[] | null;
   phone_number: string | null;
   website_url: string | null;
   latitude: number | null;
   longitude: number | null;
   avg_ticket_value: number | null;
   avg_discount_percent: number | null;
+  opening_hours: any;
+  is_verified: boolean;
 }
 
 const CATEGORIES = [
-  { value: "food", label: "Food & Drink" },
-  { value: "salon", label: "Salon / Hair / Beauty" },
-  { value: "barber", label: "Barbershop" },
-  { value: "other", label: "Other" },
+  { value: "Food", label: "Food & Drink" },
+  { value: "Coffee", label: "Coffee Shop" },
+  { value: "Hair & Beauty", label: "Hair & Beauty" },
+  { value: "Entertainment", label: "Entertainment" },
+  { value: "Groceries", label: "Groceries" },
+  { value: "Tech", label: "Tech & Electronics" },
+  { value: "Other", label: "Other" },
 ];
 
 export default function BusinessSettings() {
@@ -37,8 +49,10 @@ export default function BusinessSettings() {
   const { toast } = useToast();
   const [business, setBusiness] = useState<Business | null>(null);
   const [email, setEmail] = useState("");
+  const [tagInput, setTagInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadingBanner, setUploadingBanner] = useState(false);
 
   useEffect(() => {
     loadUser();
@@ -120,23 +134,79 @@ export default function BusinessSettings() {
     }
   };
 
+  const handleBannerUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !business) return;
+
+    setUploadingBanner(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      const fileExt = file.name.split(".").pop();
+      const fileName = `${user.id}/banner-${Date.now()}.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("business-logos")
+        .upload(fileName, file, { upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from("business-logos")
+        .getPublicUrl(fileName);
+
+      setBusiness({ ...business, banner_url: publicUrl });
+
+      toast({
+        title: "Banner uploaded",
+        description: "Remember to save changes to update your profile.",
+      });
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Upload failed",
+        description: error.message,
+      });
+    } finally {
+      setUploadingBanner(false);
+    }
+  };
+
+  const handleAddTag = () => {
+    if (!business || !tagInput.trim()) return;
+    const newTags = [...(business.tags || []), tagInput.trim()];
+    setBusiness({ ...business, tags: newTags });
+    setTagInput("");
+  };
+
+  const handleRemoveTag = (index: number) => {
+    if (!business) return;
+    const newTags = business.tags?.filter((_, i) => i !== index) || [];
+    setBusiness({ ...business, tags: newTags });
+  };
+
   const handleSave = async () => {
     if (!business) return;
 
     setSaving(true);
     try {
       // Determine feature flags based on category
-      const supportsOrders = business.category === "food";
-      const supportsBookings = business.category === "salon" || business.category === "barber";
+      const supportsOrders = business.category === "Food" || business.category === "Coffee";
+      const supportsBookings = business.category === "Hair & Beauty";
 
       const { error } = await supabase
         .from("business")
         .update({
           name: business.name,
           address: business.address,
+          city: business.city,
+          postcode: business.postcode,
           postcode_area: business.postcode_area,
           logo_url: business.logo_url,
+          banner_url: business.banner_url,
           category: business.category,
+          tags: business.tags,
           supports_orders: supportsOrders,
           supports_bookings: supportsBookings,
           phone_number: business.phone_number,
@@ -145,6 +215,7 @@ export default function BusinessSettings() {
           longitude: business.longitude,
           avg_ticket_value: business.avg_ticket_value,
           avg_discount_percent: business.avg_discount_percent,
+          opening_hours: business.opening_hours,
         })
         .eq("id", business.id);
 
@@ -175,9 +246,17 @@ export default function BusinessSettings() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Settings</h1>
-        <p className="text-muted-foreground">Manage your business profile and account</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">Settings</h1>
+          <p className="text-muted-foreground">Manage your business profile and account</p>
+        </div>
+        {business.is_verified && (
+          <Badge variant="secondary" className="gap-1">
+            <CheckCircle className="h-3 w-3" />
+            Verified on Youngberry
+          </Badge>
+        )}
       </div>
 
       <div className="space-y-6">
@@ -187,7 +266,49 @@ export default function BusinessSettings() {
             <CardTitle>Business Profile</CardTitle>
             <CardDescription>Information visible to students</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-6">
+            {/* Banner */}
+            <div>
+              <Label>Banner Image (Optional)</Label>
+              {business.banner_url && (
+                <div className="mt-2 mb-3 relative aspect-[3/1] w-full rounded-lg overflow-hidden">
+                  <img
+                    src={business.banner_url}
+                    alt="Banner"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <Input
+                  id="banner-upload"
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleBannerUpload}
+                  disabled={uploadingBanner}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => document.getElementById("banner-upload")?.click()}
+                  disabled={uploadingBanner}
+                >
+                  {uploadingBanner ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
+                  Upload Banner
+                </Button>
+                {business.banner_url && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setBusiness({ ...business, banner_url: null })}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+            </div>
+
             {/* Logo */}
             <div>
               <Label>Logo</Label>
@@ -248,15 +369,82 @@ export default function BusinessSettings() {
               </Select>
             </div>
 
+            {/* Tags */}
+            <div className="space-y-3">
+              <Label htmlFor="tags">Tags</Label>
+              <p className="text-sm text-muted-foreground">
+                Add tags to help students find you (e.g., "Vegan", "Coffee", "Student night")
+              </p>
+              <div className="flex gap-2">
+                <Input
+                  id="tags"
+                  value={tagInput}
+                  onChange={(e) => setTagInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddTag();
+                    }
+                  }}
+                  placeholder="Type a tag and press Enter"
+                />
+                <Button type="button" variant="outline" onClick={handleAddTag}>
+                  Add
+                </Button>
+              </div>
+              {business.tags && business.tags.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {business.tags.map((tag, index) => (
+                    <Badge key={index} variant="secondary" className="gap-1">
+                      {tag}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveTag(index)}
+                        className="ml-1 hover:text-destructive"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Address */}
-            <div>
-              <Label htmlFor="address">Address</Label>
-              <Input
-                id="address"
-                value={business.address || ""}
-                onChange={(e) => setBusiness({ ...business, address: e.target.value })}
-                placeholder="123 Main Street, Cambridge"
-              />
+            <div className="space-y-3">
+              <Label className="text-base font-semibold">Address</Label>
+              <div className="space-y-3">
+                <div>
+                  <Label htmlFor="address">Street Address</Label>
+                  <Input
+                    id="address"
+                    value={business.address || ""}
+                    onChange={(e) => setBusiness({ ...business, address: e.target.value })}
+                    placeholder="123 Main Street"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label htmlFor="city">City</Label>
+                    <Input
+                      id="city"
+                      value={business.city || ""}
+                      onChange={(e) => setBusiness({ ...business, city: e.target.value })}
+                      placeholder="Cambridge"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="postcode">Postcode</Label>
+                    <Input
+                      id="postcode"
+                      value={business.postcode || ""}
+                      onChange={(e) => setBusiness({ ...business, postcode: e.target.value.toUpperCase() })}
+                      placeholder="CB1 1AA"
+                      maxLength={10}
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Postcode Area */}
@@ -270,7 +458,7 @@ export default function BusinessSettings() {
                 maxLength={10}
               />
               <p className="text-sm text-muted-foreground mt-1">
-                First part of your postcode (e.g., CB1, SW1A)
+                First part of your postcode (e.g., CB1, SW1A) - used for student proximity
               </p>
             </div>
 
@@ -332,56 +520,63 @@ export default function BusinessSettings() {
                 <p className="text-sm text-amber-600">Both latitude and longitude should be filled in together</p>
               )}
             </div>
-
-            {/* ROI Settings */}
-            <div className="space-y-3 pt-4 border-t">
-              <div>
-                <Label className="text-base font-semibold">ROI Metrics</Label>
-                <p className="text-sm text-muted-foreground">
-                  Used to estimate your revenue and student savings in the Insights dashboard
-                </p>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="avg_ticket_value">Average spend per Youngberry student (£)</Label>
-                  <Input
-                    id="avg_ticket_value"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={business.avg_ticket_value ?? ""}
-                    onChange={(e) => setBusiness({ ...business, avg_ticket_value: e.target.value ? parseFloat(e.target.value) : null })}
-                    placeholder="15.00"
-                  />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Average amount a student spends per visit
-                  </p>
-                </div>
-                <div>
-                  <Label htmlFor="avg_discount_percent">Typical discount for Youngberry students (%)</Label>
-                  <Input
-                    id="avg_discount_percent"
-                    type="number"
-                    step="1"
-                    min="0"
-                    max="100"
-                    value={business.avg_discount_percent ?? ""}
-                    onChange={(e) => setBusiness({ ...business, avg_discount_percent: e.target.value ? parseFloat(e.target.value) : null })}
-                    placeholder="10"
-                  />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Percentage discount you typically offer
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <Button onClick={handleSave} disabled={saving} className="w-full">
-              {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              Save Profile
-            </Button>
           </CardContent>
         </Card>
+
+        {/* Opening Hours */}
+        <OpeningHoursEditor
+          value={business.opening_hours}
+          onChange={(hours) => setBusiness({ ...business, opening_hours: hours })}
+        />
+
+        {/* ROI Metrics */}
+        <Card>
+          <CardHeader>
+            <CardTitle>ROI Metrics</CardTitle>
+            <CardDescription>
+              Used to estimate your revenue and student savings in the Insights dashboard
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="avg_ticket_value">Average spend per student (£)</Label>
+              <Input
+                id="avg_ticket_value"
+                type="number"
+                step="0.01"
+                min="0"
+                value={business.avg_ticket_value ?? ""}
+                onChange={(e) => setBusiness({ ...business, avg_ticket_value: e.target.value ? parseFloat(e.target.value) : null })}
+                placeholder="15.00"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Average amount a student spends per visit
+              </p>
+            </div>
+            <div>
+              <Label htmlFor="avg_discount_percent">Typical discount (%)</Label>
+              <Input
+                id="avg_discount_percent"
+                type="number"
+                step="1"
+                min="0"
+                max="100"
+                value={business.avg_discount_percent ?? ""}
+                onChange={(e) => setBusiness({ ...business, avg_discount_percent: e.target.value ? parseFloat(e.target.value) : null })}
+                placeholder="10"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Percentage discount you typically offer
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Save Button */}
+        <Button onClick={handleSave} disabled={saving} className="w-full" size="lg">
+          {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+          Save Profile
+        </Button>
 
         {/* Account */}
         <Card>

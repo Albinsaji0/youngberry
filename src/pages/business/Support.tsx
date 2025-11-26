@@ -1,16 +1,31 @@
 import { SupportForm } from "@/components/business/SupportForm";
+import { SupportRequestsList } from "@/components/business/SupportRequestsList";
 import { AnnouncementsList } from "@/components/business/AnnouncementsList";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Mail, MessageSquare, FileText } from "lucide-react";
+import { useOutletContext } from "react-router-dom";
+
+interface Business {
+  id: string;
+  name: string;
+}
 
 export default function BusinessSupport() {
+  const { business } = useOutletContext<{ business: Business }>();
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold">Support & Help</h1>
         <p className="text-muted-foreground">Get help and stay updated with Youngberry</p>
       </div>
+
+      {/* Support Form */}
+      <SupportForm />
+
+      {/* Support Requests List */}
+      {business && <SupportRequestsList businessId={business.id} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Quick Links */}
@@ -100,9 +115,6 @@ export default function BusinessSupport() {
 
       {/* Announcements */}
       <AnnouncementsList />
-
-      {/* Support Form */}
-      <SupportForm />
     </div>
   );
 }
