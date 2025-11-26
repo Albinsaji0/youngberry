@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft } from "lucide-react";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 interface Deal {
   id: string;
@@ -89,22 +90,10 @@ export default function AdminBusinessDeals() {
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-        <div className="flex items-center gap-4">
-          <Button asChild variant="outline" size="sm">
-            <Link to="/admin/businesses">
-              <ArrowLeft className="h-4 w-4 mr-1" />
-              Back to Businesses
-            </Link>
-          </Button>
-          <div>
-            <h1 className="text-3xl font-bold">
-              {business?.name || "Business"} - Deals
-            </h1>
-            <p className="text-muted-foreground">
-              View and manage all deals for this business
-            </p>
-          </div>
-        </div>
+        <AdminPageHeader 
+          title={business?.name ? `${business.name} - Deals` : "Business Deals"} 
+          subtitle="View and manage all deals for this business"
+        />
 
         <Card>
           <CardHeader>

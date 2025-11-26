@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Eye, Edit } from "lucide-react";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 interface Business {
   id: string;
@@ -96,16 +97,11 @@ export default function AdminBusinesses() {
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-        <div className="flex justify-between items-center">
-          <h1 className="text-3xl font-bold">Manage Businesses</h1>
-          <div className="flex gap-3">
-            <Button asChild>
-              <Link to="/admin/businesses/new">Add Business</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link to="/admin/dashboard">Back to Dashboard</Link>
-            </Button>
-          </div>
+        <AdminPageHeader title="Business Management" subtitle="Manage all platform businesses" />
+        <div className="flex justify-end items-center gap-2">
+          <Button asChild>
+            <Link to="/admin/businesses/new">Add Business</Link>
+          </Button>
         </div>
 
         <Card>

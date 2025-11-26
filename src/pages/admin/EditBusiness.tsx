@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Loader2 } from "lucide-react";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 export default function AdminEditBusiness() {
   const { id } = useParams<{ id: string }>();
@@ -120,18 +121,7 @@ export default function AdminEditBusiness() {
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
-        <div className="flex items-center gap-4">
-          <Button asChild variant="outline" size="sm">
-            <Link to="/admin/businesses">
-              <ArrowLeft className="h-4 w-4 mr-1" />
-              Back to Businesses
-            </Link>
-          </Button>
-          <div>
-            <h1 className="text-3xl font-bold">Edit Business</h1>
-            <p className="text-muted-foreground">Update business information</p>
-          </div>
-        </div>
+        <AdminPageHeader title="Edit Business" subtitle="Update business information" />
 
         <Card>
           <CardHeader>

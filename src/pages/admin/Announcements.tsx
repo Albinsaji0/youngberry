@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { Megaphone, Trash2 } from "lucide-react";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 type Announcement = {
   id: string;
@@ -112,10 +113,7 @@ export default function AdminAnnouncements() {
   return (
     <div className="min-h-screen bg-background p-6">
       <div className="max-w-4xl mx-auto space-y-6">
-        <div className="flex items-center gap-3">
-          <Megaphone className="h-8 w-8" />
-          <h1 className="text-3xl font-bold">Announcements</h1>
-        </div>
+        <AdminPageHeader title="Announcements" subtitle="Create and manage platform announcements" />
 
         <Card>
           <CardHeader>

@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Flag, ExternalLink, Mail } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 interface Report {
   id: string;
@@ -144,13 +145,9 @@ export default function AdminReports() {
   return (
     <div className="min-h-screen bg-background p-8">
       <div className="max-w-6xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-3xl font-bold flex items-center gap-2">
-            <Flag className="h-8 w-8" />
-            Deal Reports
-          </h1>
-          <div className="flex items-center gap-4">
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
+        <AdminPageHeader title="Deal Reports" subtitle="Review and moderate reported deals" />
+        <div className="flex items-center justify-end mb-6">
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger className="w-40">
                 <SelectValue placeholder="Filter by status" />
               </SelectTrigger>
@@ -161,7 +158,6 @@ export default function AdminReports() {
                 <SelectItem value="closed">Closed</SelectItem>
               </SelectContent>
             </Select>
-          </div>
         </div>
 
         {filteredReports.length === 0 ? (
