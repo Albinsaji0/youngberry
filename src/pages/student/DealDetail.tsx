@@ -203,7 +203,11 @@ export default function DealDetail() {
             Back
           </Button>
           <div className="text-center py-12">
-            <p className="text-muted-foreground">Deal not found.</p>
+            <h2 className="text-xl font-semibold mb-2">Deal No Longer Available</h2>
+            <p className="text-muted-foreground">This deal has been paused or removed by the business.</p>
+            <Button onClick={handleBack} className="mt-4">
+              Browse Other Deals
+            </Button>
           </div>
         </div>
         <BottomNav />
