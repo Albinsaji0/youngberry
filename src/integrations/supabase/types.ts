@@ -418,6 +418,39 @@ export type Database = {
           },
         ]
       }
+      event_log: {
+        Row: {
+          created_at: string
+          entity_id: string | null
+          entity_type: string | null
+          event_type: string
+          id: string
+          metadata: Json | null
+          role: string | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string | null
+          event_type: string
+          id?: string
+          metadata?: Json | null
+          role?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string | null
+          event_type?: string
+          id?: string
+          metadata?: Json | null
+          role?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       favourite: {
         Row: {
           business_id: string | null
@@ -761,6 +794,7 @@ export type Database = {
           created_at: string
           deal_id: string
           id: string
+          last_action_at: string | null
           redeemed_at: string
           student_user_id: string
         }
@@ -769,6 +803,7 @@ export type Database = {
           created_at?: string
           deal_id: string
           id?: string
+          last_action_at?: string | null
           redeemed_at?: string
           student_user_id: string
         }
@@ -777,6 +812,7 @@ export type Database = {
           created_at?: string
           deal_id?: string
           id?: string
+          last_action_at?: string | null
           redeemed_at?: string
           student_user_id?: string
         }
