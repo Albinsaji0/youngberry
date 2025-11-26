@@ -28,6 +28,9 @@ import BusinessMenu from "./pages/business/Menu";
 import BusinessOrders from "./pages/business/Orders";
 import BusinessServices from "./pages/business/Services";
 import BusinessBookings from "./pages/business/Bookings";
+import BusinessTools from "./pages/business/Tools";
+import BusinessSupport from "./pages/business/Support";
+import BusinessRedemptions from "./pages/business/Redemptions";
 import AdminDashboard from "./pages/admin/Dashboard";
 import AdminBusinesses from "./pages/admin/Businesses";
 import NewBusiness from "./pages/admin/NewBusiness";
@@ -71,7 +74,10 @@ const App = () => (
             <Route path="bookings" element={<BusinessBookings />} />
             <Route path="boosts" element={<BusinessBoosts />} />
             <Route path="insights" element={<BusinessInsights />} />
+            <Route path="redemptions" element={<BusinessRedemptions />} />
             <Route path="qr" element={<QRCodes />} />
+            <Route path="tools" element={<BusinessTools />} />
+            <Route path="support" element={<BusinessSupport />} />
             <Route path="settings" element={<BusinessSettings />} />
           </Route>
           

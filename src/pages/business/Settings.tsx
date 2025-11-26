@@ -185,7 +185,7 @@ export default function BusinessSettings() {
         <Card>
           <CardHeader>
             <CardTitle>Business Profile</CardTitle>
-            <CardDescription>Manage your business information</CardDescription>
+            <CardDescription>Information visible to students</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {/* Logo */}
@@ -376,9 +376,9 @@ export default function BusinessSettings() {
               </div>
             </div>
 
-            <Button onClick={handleSave} disabled={saving}>
+            <Button onClick={handleSave} disabled={saving} className="w-full">
               {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              Save Changes
+              Save Profile
             </Button>
           </CardContent>
         </Card>

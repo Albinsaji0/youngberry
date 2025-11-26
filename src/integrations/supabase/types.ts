@@ -14,6 +14,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      announcement: {
+        Row: {
+          audience: string
+          body: string
+          created_at: string
+          id: string
+          title: string
+        }
+        Insert: {
+          audience: string
+          body: string
+          created_at?: string
+          id?: string
+          title: string
+        }
+        Update: {
+          audience?: string
+          body?: string
+          created_at?: string
+          id?: string
+          title?: string
+        }
+        Relationships: []
+      }
       boost_transaction: {
         Row: {
           amount_paid: number | null
@@ -149,6 +173,7 @@ export type Database = {
           description: string | null
           discount_amount: number | null
           discount_percent: number | null
+          discount_type: string | null
           end_date: string | null
           end_time: string | null
           exclusions_text: string | null
@@ -158,9 +183,11 @@ export type Database = {
           image_urls: string[] | null
           is_boosted: boolean
           max_redemptions_per_student: number | null
+          max_total_redemptions: number | null
           redemption_count: number
           start_date: string | null
           start_time: string | null
+          state: Database["public"]["Enums"]["deal_state"] | null
           status: string
           tags: string[] | null
           title: string
@@ -178,6 +205,7 @@ export type Database = {
           description?: string | null
           discount_amount?: number | null
           discount_percent?: number | null
+          discount_type?: string | null
           end_date?: string | null
           end_time?: string | null
           exclusions_text?: string | null
@@ -187,9 +215,11 @@ export type Database = {
           image_urls?: string[] | null
           is_boosted?: boolean
           max_redemptions_per_student?: number | null
+          max_total_redemptions?: number | null
           redemption_count?: number
           start_date?: string | null
           start_time?: string | null
+          state?: Database["public"]["Enums"]["deal_state"] | null
           status?: string
           tags?: string[] | null
           title: string
@@ -207,6 +237,7 @@ export type Database = {
           description?: string | null
           discount_amount?: number | null
           discount_percent?: number | null
+          discount_type?: string | null
           end_date?: string | null
           end_time?: string | null
           exclusions_text?: string | null
@@ -216,9 +247,11 @@ export type Database = {
           image_urls?: string[] | null
           is_boosted?: boolean
           max_redemptions_per_student?: number | null
+          max_total_redemptions?: number | null
           redemption_count?: number
           start_date?: string | null
           start_time?: string | null
+          state?: Database["public"]["Enums"]["deal_state"] | null
           status?: string
           tags?: string[] | null
           title?: string
@@ -629,6 +662,44 @@ export type Database = {
           },
         ]
       }
+      support_request: {
+        Row: {
+          business_id: string
+          created_at: string
+          id: string
+          message: string
+          status: string
+          subject: string
+          updated_at: string
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          id?: string
+          message: string
+          status?: string
+          subject: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          id?: string
+          message?: string
+          status?: string
+          subject?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_request_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "business"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -669,6 +740,7 @@ export type Database = {
     }
     Enums: {
       app_role: "student" | "business" | "admin"
+      deal_state: "draft" | "scheduled" | "active" | "paused" | "expired"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -797,6 +869,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["student", "business", "admin"],
+      deal_state: ["draft", "scheduled", "active", "paused", "expired"],
     },
   },
 } as const
