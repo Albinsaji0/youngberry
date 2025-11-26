@@ -1,107 +1,134 @@
 import { BottomNav } from "@/components/student/BottomNav";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, CarouselApi } from "@/components/ui/carousel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { MapPin, Utensils, Tv, ShoppingCart, Scissors, Smartphone, Plane, Dumbbell, GraduationCap, Sparkles, Search, Navigation } from "lucide-react";
-import { toast } from "@/hooks/use-toast";
-import { useNavigate } from "react-router-dom";
-import Autoplay from "embla-carousel-autoplay";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Sparkles, MapPin, ShoppingBag, Coffee, Utensils, Dumbbell, Scissors, GraduationCap, Gift, Search, PoundSterling, Navigation } from "lucide-react";
+import { Link } from "react-router-dom";
+import { useToast } from "@/hooks/use-toast";
 import { haversineDistanceMeters, formatDistance } from "@/lib/utils";
+import useEmblaCarousel from "embla-carousel-react";
+import Autoplay from "embla-carousel-autoplay";
 
 interface Deal {
   id: string;
   title: string;
   description: string;
   category: string;
-  is_boosted: boolean;
-  boost_expires_at: string | null;
   image_url: string | null;
   image_alt: string | null;
-  businessName: string;
-  postcode: string;
-  latitude: number | null;
-  longitude: number | null;
-  _distanceMeters?: number | null;
+  is_boosted: boolean;
+  boost_expires_at: string | null;
+  discount_percent: number | null;
+  discount_amount: number | null;
+  start_date: string | null;
+  end_date: string | null;
+  days_of_week: number[] | null;
+  start_time: string | null;
+  end_time: string | null;
+  business: {
+    id: string;
+    name: string;
+    address: string | null;
+    city: string | null;
+    postcode: string | null;
+    postcode_area: string | null;
+    latitude: number | null;
+    longitude: number | null;
+  };
+  distance_meters?: number | null;
 }
 
 const getCategoryIcon = (category: string) => {
-  switch (category) {
-    case "Food & Restaurants":
+  switch (category.toLowerCase()) {
+    case "food":
       return Utensils;
-    case "Entertainment":
-      return Tv;
-    case "Groceries":
-      return ShoppingCart;
-    case "Hair & Beauty":
+    case "coffee":
+      return Coffee;
+    case "entertainment":
+      return Gift;
+    case "groceries":
+      return ShoppingBag;
+    case "hair & beauty":
       return Scissors;
-    case "Tech & Electronics":
-      return Smartphone;
-    case "Travel":
-      return Plane;
-    case "Fitness & Health":
-      return Dumbbell;
-    case "Education":
-      return GraduationCap;
+    case "tech":
+      return ShoppingBag;
+    case "travel":
+      return MapPin;
     default:
-      return ShoppingCart;
+      return ShoppingBag;
   }
 };
 
 export default function StudentHome() {
-  const navigate = useNavigate();
   const [deals, setDeals] = useState<Deal[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [areas, setAreas] = useState<string[]>([]);
-  const [selectedArea, setSelectedArea] = useState<string>("All Areas");
-  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [selectedArea, setSelectedArea] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [validNowOnly, setValidNowOnly] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [api, setApi] = useState<CarouselApi>();
-  const [current, setCurrent] = useState(0);
-  
-  // Location and radius state
-  const [studentLocation, setStudentLocation] = useState<{
-    latitude: number;
-    longitude: number;
-    source: "gps" | "manual";
-  } | null>(null);
-  const [radiusMeters, setRadiusMeters] = useState<number>(1000); // Default 1km
-  const [locationLoading, setLocationLoading] = useState(false);
-
-  const categories = [
-    "Food & Restaurants",
-    "Entertainment",
-    "Groceries",
-    "Hair & Beauty",
-    "Tech & Electronics",
-    "Travel",
-    "Fitness & Health",
-    "Education",
-  ];
+  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true }, [Autoplay({ delay: 4000 })]);
+  const [studentLocation, setStudentLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [radiusKm, setRadiusKm] = useState<number | null>(null);
+  const [totalSavings, setTotalSavings] = useState(0);
+  const { toast } = useToast();
 
   useEffect(() => {
     fetchAreas();
-  }, []);
-
-  useEffect(() => {
     fetchDeals();
-  }, [selectedArea, studentLocation, radiusMeters]);
+    fetchTotalSavings();
+  }, [selectedArea]);
 
-  useEffect(() => {
-    if (!api) {
-      return;
+  const fetchTotalSavings = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const now = new Date();
+      const currentMonth = now.getMonth();
+      const currentYear = now.getFullYear();
+      const monthStart = new Date(currentYear, currentMonth, 1).toISOString();
+
+      const { data: redemptions } = await supabase
+        .from("redemption")
+        .select(`
+          id,
+          deal:deal_id (
+            discount_amount,
+            discount_percent
+          ),
+          business:business_id (
+            avg_ticket_value,
+            avg_discount_percent
+          )
+        `)
+        .eq("student_user_id", user.id)
+        .gte("redeemed_at", monthStart);
+
+      if (redemptions) {
+        const savings = redemptions.reduce((sum, r: any) => {
+          let saving = 0;
+          if (r.deal?.discount_amount) {
+            saving = r.deal.discount_amount;
+          } else if (r.deal?.discount_percent && r.business?.avg_ticket_value) {
+            saving = r.business.avg_ticket_value * (r.deal.discount_percent / 100);
+          } else if (r.business?.avg_ticket_value && r.business?.avg_discount_percent) {
+            saving = r.business.avg_ticket_value * (r.business.avg_discount_percent / 100);
+          }
+          return sum + saving;
+        }, 0);
+        setTotalSavings(savings);
+      }
+    } catch (error) {
+      console.error("Error fetching savings:", error);
     }
-
-    setCurrent(api.selectedScrollSnap());
-
-    api.on("select", () => {
-      setCurrent(api.selectedScrollSnap());
-    });
-  }, [api]);
+  };
 
   const fetchAreas = async () => {
     try {
@@ -127,16 +154,19 @@ export default function StudentHome() {
         .select(`
           *,
           business:business_id (
+            id,
             name,
-            postcode_prefix,
+            address,
+            city,
             postcode,
+            postcode_area,
             latitude,
             longitude
           )
         `)
         .eq("status", "active");
 
-      if (selectedArea !== "All Areas") {
+      if (selectedArea) {
         const { data: businessesInArea } = await supabase
           .from("business")
           .select("id")
@@ -152,45 +182,35 @@ export default function StudentHome() {
 
       if (error) throw error;
 
-      let transformedDeals: Deal[] = (data || []).map((deal: any) => ({
-        id: deal.id,
-        title: deal.title,
-        description: deal.description,
-        category: deal.category,
-        is_boosted: deal.is_boosted,
-        boost_expires_at: deal.boost_expires_at,
-        image_url: deal.image_url,
-        image_alt: deal.image_alt,
-        businessName: deal.business?.name || "",
-        postcode: deal.business?.postcode_prefix || deal.business?.postcode || "",
-        latitude: deal.business?.latitude ?? null,
-        longitude: deal.business?.longitude ?? null,
+      let transformedDeals = (data || []).map((deal: any) => ({
+        ...deal,
+        business: deal.business,
       }));
 
       // Calculate distances if student location is available
       if (studentLocation) {
-        transformedDeals = transformedDeals.map((deal) => {
+        transformedDeals = transformedDeals.map((deal: Deal) => {
           const distance = haversineDistanceMeters(
-            studentLocation.latitude,
-            studentLocation.longitude,
-            deal.latitude,
-            deal.longitude
+            studentLocation.lat,
+            studentLocation.lng,
+            deal.business.latitude,
+            deal.business.longitude
           );
-          return { ...deal, _distanceMeters: distance };
+          return { ...deal, distance_meters: distance };
         });
 
         // Filter by radius
-        transformedDeals = transformedDeals.filter((deal) => {
-          if (deal._distanceMeters === null || deal._distanceMeters === undefined) return false; // Exclude deals without coordinates
-          return deal._distanceMeters <= radiusMeters;
-        });
+        if (radiusKm !== null) {
+          transformedDeals = transformedDeals.filter((deal: Deal) => {
+            if (deal.distance_meters === null || deal.distance_meters === undefined) return false;
+            return deal.distance_meters <= radiusKm * 1000;
+          });
+        }
 
-        // Sort by distance (nearest first)
-        transformedDeals.sort((a, b) => {
-          const distA = a._distanceMeters ?? Infinity;
-          const distB = b._distanceMeters ?? Infinity;
-          if (distA === Infinity) return 1;
-          if (distB === Infinity) return -1;
+        // Sort by distance
+        transformedDeals.sort((a: Deal, b: Deal) => {
+          const distA = a.distance_meters ?? Infinity;
+          const distB = b.distance_meters ?? Infinity;
           return distA - distB;
         });
       }
@@ -200,7 +220,7 @@ export default function StudentHome() {
       console.error("Error fetching deals:", error);
       toast({
         title: "Error",
-        description: "Couldn't load deals. Please check your connection and try again.",
+        description: "Couldn't load deals. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -218,25 +238,22 @@ export default function StudentHome() {
       return;
     }
 
-    setLocationLoading(true);
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setStudentLocation({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-          source: "gps",
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
         });
-        setLocationLoading(false);
         toast({
           title: "Location set",
           description: "Now showing deals near you.",
         });
+        fetchDeals();
       },
       (error) => {
-        setLocationLoading(false);
         toast({
           title: "Couldn't get location",
-          description: "Please enable location or pick an area manually.",
+          description: "Please enable location or select an area manually.",
           variant: "destructive",
         });
         console.error("Geolocation error:", error);
@@ -244,30 +261,43 @@ export default function StudentHome() {
     );
   };
 
-  // Filter logic
-  const filterDeals = (dealsToFilter: Deal[]) => {
-    let filtered = dealsToFilter;
-
-    // Apply search filter
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      filtered = filtered.filter(
-        (deal) =>
-          deal.title.toLowerCase().includes(query) ||
-          deal.businessName.toLowerCase().includes(query) ||
-          deal.category.toLowerCase().includes(query)
-      );
+  const isValidNow = (deal: Deal) => {
+    const now = new Date();
+    
+    // Check date range
+    if (deal.start_date && new Date(deal.start_date) > now) return false;
+    if (deal.end_date && new Date(deal.end_date) < now) return false;
+    
+    // Check day of week (0=Monday in our system, JS uses 0=Sunday)
+    if (deal.days_of_week && deal.days_of_week.length > 0) {
+      const jsDay = now.getDay(); // 0=Sun, 1=Mon, etc
+      const ourDay = jsDay === 0 ? 6 : jsDay - 1; // Convert to 0=Mon
+      if (!deal.days_of_week.includes(ourDay)) return false;
     }
-
-    // Apply category filter
-    if (selectedCategory) {
-      filtered = filtered.filter((deal) => deal.category === selectedCategory);
+    
+    // Check time of day
+    if (deal.start_time && deal.end_time) {
+      const nowTime = now.toTimeString().slice(0, 5); // HH:MM
+      if (nowTime < deal.start_time || nowTime > deal.end_time) return false;
     }
-
-    return filtered;
+    
+    return true;
   };
 
-  // Get boosted deals with active boosts
+  const filterDeals = (dealsToFilter: Deal[]) => {
+    return dealsToFilter.filter((deal) => {
+      const matchesCategory = !selectedCategory || deal.category === selectedCategory;
+      const matchesSearch =
+        !searchQuery ||
+        deal.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        deal.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        deal.business.name.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesValidNow = !validNowOnly || isValidNow(deal);
+      return matchesCategory && matchesSearch && matchesValidNow;
+    });
+  };
+
+  // Get boosted deals
   const activeBoostedDeals = deals.filter((deal) => {
     if (!deal.is_boosted) return false;
     if (!deal.boost_expires_at) return true;
@@ -275,278 +305,299 @@ export default function StudentHome() {
   });
 
   const boostedDeals = filterDeals(activeBoostedDeals);
-  const regularDeals = filterDeals(deals.filter((deal) => !deal.is_boosted));
+  const regularDeals = filterDeals(deals.filter((deal) => !activeBoostedDeals.includes(deal)));
 
   return (
     <div className="min-h-screen bg-background pb-20">
-      {/* Header */}
-      <div className="bg-primary text-primary-foreground p-4 sticky top-0 z-10">
-        <div className="max-w-2xl mx-auto flex items-center justify-between">
-          <h1 className="text-2xl font-bold">Youngberry</h1>
-          <div className="flex items-center gap-2">
-            <MapPin className="h-5 w-5" />
-            <Select value={selectedArea} onValueChange={setSelectedArea}>
-              <SelectTrigger className="w-32 bg-primary-foreground/10 border-0 text-primary-foreground">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="All Areas">All Areas</SelectItem>
-                {areas.map((area) => (
-                  <SelectItem key={area} value={area}>
-                    {area}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-2xl mx-auto px-4 py-6">
-        {/* Location and Radius Controls */}
-        <div className="mb-6 space-y-3">
-          <div className="flex gap-2 items-center">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleUseLocation}
-              disabled={locationLoading}
-              className="flex-1"
-            >
-              <Navigation className="h-4 w-4 mr-2" />
-              {locationLoading ? "Getting location..." : studentLocation ? "Location set" : "Use my location"}
-            </Button>
-            {studentLocation && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setStudentLocation(null)}
-              >
-                Clear
-              </Button>
-            )}
-          </div>
-
-          {studentLocation && (
-            <div className="flex gap-2 items-center">
-              <span className="text-sm text-muted-foreground whitespace-nowrap">Radius:</span>
-              <div className="flex gap-1 flex-1">
-                {[500, 1000, 2000, 5000].map((radius) => (
-                  <Button
-                    key={radius}
-                    variant={radiusMeters === radius ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setRadiusMeters(radius)}
-                    className="flex-1 text-xs"
-                  >
-                    {radius < 1000 ? `${radius}m` : `${radius / 1000}km`}
-                  </Button>
-                ))}
+      <div className="max-w-5xl mx-auto px-4 py-6">
+        {/* Savings Banner */}
+        {totalSavings > 0 ? (
+          <Card className="mb-4 bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20">
+            <CardContent className="py-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="bg-primary/10 p-2 rounded-full">
+                    <PoundSterling className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">You've saved this month</p>
+                    <p className="text-2xl font-bold text-primary">£{totalSavings.toFixed(2)}</p>
+                  </div>
+                </div>
+                <div className="text-3xl">🎉</div>
               </div>
-            </div>
-          )}
-
-          {studentLocation && (
-            <p className="text-xs text-muted-foreground">
-              Showing deals within {radiusMeters < 1000 ? `${radiusMeters}m` : `${radiusMeters / 1000}km`} of you.
-            </p>
-          )}
-        </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card className="mb-4 bg-gradient-to-br from-muted/50 to-background border-muted">
+            <CardContent className="py-4">
+              <div className="text-center">
+                <p className="text-sm text-muted-foreground">You haven't used a deal yet. Try one today to start saving!</p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Search Bar */}
-        <div className="relative mb-6">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-          <Input
-            type="text"
-            placeholder="Search for restaurants, shops…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 h-12 rounded-full"
-          />
-        </div>
+        <Card className="mb-4">
+          <CardContent className="pt-6">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                type="search"
+                placeholder="Search deals, businesses..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10"
+              />
+            </div>
+          </CardContent>
+        </Card>
 
-        {/* Category Chips */}
-        <div className="flex gap-2 overflow-x-auto pb-4 mb-6">
-          <Badge
-            variant={selectedCategory === null ? "default" : "outline"}
-            className="cursor-pointer whitespace-nowrap"
-            onClick={() => setSelectedCategory(null)}
-          >
-            All
-          </Badge>
-          {categories.map((category) => (
-            <Badge
-              key={category}
-              variant={selectedCategory === category ? "default" : "outline"}
-              className="cursor-pointer whitespace-nowrap"
-              onClick={() => setSelectedCategory(category)}
+        {/* Location selector */}
+        <Card className="mb-4">
+          <CardHeader className="pb-4">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <MapPin className="h-5 w-5" />
+              Location & Filters
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="flex-1">
+                <Select value={selectedArea || ""} onValueChange={setSelectedArea}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select your area..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">All areas</SelectItem>
+                    {areas.map((area) => (
+                      <SelectItem key={area} value={area}>
+                        {area}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button
+                variant="outline"
+                onClick={handleUseLocation}
+                disabled={loading}
+              >
+                <Navigation className="h-4 w-4 mr-2" />
+                Use my location
+              </Button>
+            </div>
+
+            {studentLocation && (
+              <div className="flex items-center gap-3">
+                <Label htmlFor="radius" className="text-sm">Distance:</Label>
+                <Select
+                  value={radiusKm?.toString() || ""}
+                  onValueChange={(val) => {
+                    setRadiusKm(val ? parseFloat(val) : null);
+                    fetchDeals();
+                  }}
+                >
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="Any distance" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">Any distance</SelectItem>
+                    <SelectItem value="0.5">Within 500m</SelectItem>
+                    <SelectItem value="1">Within 1km</SelectItem>
+                    <SelectItem value="2">Within 2km</SelectItem>
+                    <SelectItem value="5">Within 5km</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            <div className="flex items-center space-x-2 pt-2 border-t">
+              <Switch
+                id="valid-now"
+                checked={validNowOnly}
+                onCheckedChange={setValidNowOnly}
+              />
+              <Label htmlFor="valid-now" className="cursor-pointer">
+                Valid right now
+              </Label>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Category chips */}
+        <div className="mb-6">
+          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+            <Button
+              variant={!selectedCategory ? "default" : "outline"}
+              size="sm"
+              onClick={() => setSelectedCategory(null)}
+              className="whitespace-nowrap"
             >
-              {category}
-            </Badge>
-          ))}
+              All
+            </Button>
+            {["Food", "Coffee", "Hair & Beauty", "Entertainment", "Groceries", "Tech"].map((cat) => (
+              <Button
+                key={cat}
+                variant={selectedCategory === cat ? "default" : "outline"}
+                size="sm"
+                onClick={() => setSelectedCategory(cat)}
+                className="whitespace-nowrap"
+              >
+                {cat}
+              </Button>
+            ))}
+          </div>
         </div>
 
-        {/* Boosted Deals Carousel */}
-        {boostedDeals.length > 0 ? (
-          <div className="mb-6">
+        {/* Boosted Deals */}
+        {boostedDeals.length > 0 && (
+          <div className="mb-8">
             <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-primary" />
               Boosted Deals
             </h2>
-            <div className="relative">
-              <Carousel 
-                className="w-full"
-                setApi={setApi}
-                plugins={boostedDeals.length > 1 ? [
-                  Autoplay({
-                    delay: 3000,
-                    stopOnInteraction: true,
-                    stopOnMouseEnter: true,
-                  }),
-                ] : []}
-                opts={{
-                  loop: boostedDeals.length > 1,
-                  align: "start",
-                }}
-              >
-                <CarouselContent className="-ml-2 md:-ml-4">
-                  {boostedDeals.map((deal) => {
-                    const CategoryIcon = getCategoryIcon(deal.category);
-                    return (
-                      <CarouselItem key={deal.id} className="pl-2 md:pl-4 basis-[85%] md:basis-1/2 lg:basis-1/3">
-                        <Card 
-                          className="overflow-hidden border-primary/20 shadow-lg cursor-pointer hover:shadow-xl transition-shadow"
-                          onClick={() => navigate(`/student/deals/${deal.id}`)}
-                        >
-                          <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5">
-                            {deal.image_url ? (
-                              <img
-                                src={deal.image_url}
-                                alt={deal.image_alt || deal.title}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center">
-                                {CategoryIcon && <CategoryIcon className="h-16 w-16 text-primary/40" />}
-                              </div>
-                            )}
-                            <Badge className="absolute top-2 right-2 bg-primary">
-                              <Sparkles className="h-3 w-3 mr-1" />
-                              Boosted
-                            </Badge>
-                          </div>
-                          <CardContent className="p-4">
-                            <h3 className="font-semibold text-lg mb-1">{deal.title}</h3>
-                            <p className="text-sm text-muted-foreground mb-2">{deal.businessName}</p>
-                            <Badge variant="secondary">{deal.category}</Badge>
-                          </CardContent>
-                        </Card>
-                      </CarouselItem>
-                    );
-                  })}
-                </CarouselContent>
-                {boostedDeals.length > 1 && (
-                  <>
-                    <CarouselPrevious className="hidden md:flex" />
-                    <CarouselNext className="hidden md:flex" />
-                  </>
-                )}
-              </Carousel>
-              
-              {/* Pagination Dots */}
-              {boostedDeals.length > 1 && (
-                <div className="flex justify-center gap-2 mt-4">
-                  {boostedDeals.map((_, index) => (
-                    <button
-                      key={index}
-                      className={`h-2 rounded-full transition-all ${
-                        index === current
-                          ? "w-6 bg-primary"
-                          : "w-2 bg-primary/30 hover:bg-primary/50"
-                      }`}
-                      onClick={() => api?.scrollTo(index)}
-                      aria-label={`Go to slide ${index + 1}`}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        ) : selectedCategory && !loading ? (
-          <div className="mb-6 p-8 text-center bg-muted/50 rounded-lg">
-            <p className="text-muted-foreground">No boosted deals in this category yet.</p>
-          </div>
-        ) : null}
+            <div className="relative" ref={emblaRef}>
+              <div className="flex gap-4 overflow-hidden">
+                {boostedDeals.map((deal) => {
+                  const isBoosted =
+                    deal.is_boosted &&
+                    (!deal.boost_expires_at || new Date(deal.boost_expires_at) > new Date());
 
-        {/* Deals by Category */}
-        {!loading && regularDeals.length === 0 && boostedDeals.length === 0 && searchQuery.trim() && (
-          <div className="text-center py-12 bg-muted/50 rounded-lg">
-            <p className="text-muted-foreground">No deals match your search. Try another keyword.</p>
-          </div>
-        )}
-
-        {!loading && regularDeals.length === 0 && boostedDeals.length === 0 && !searchQuery.trim() && deals.length === 0 && (
-          <div className="text-center py-12 bg-muted/50 rounded-lg">
-            <p className="text-muted-foreground">
-              {studentLocation 
-                ? `No deals within ${radiusMeters < 1000 ? `${radiusMeters}m` : `${radiusMeters / 1000}km`}. Try increasing your radius or choosing another area.`
-                : "No deals in your area yet – try another area or check back soon."
-              }
-            </p>
-          </div>
-        )}
-
-        {categories.map((category) => {
-          const categoryDeals = regularDeals.filter(
-            (deal) => deal.category === category && (!selectedCategory || category === selectedCategory)
-          );
-
-          if (categoryDeals.length === 0) return null;
-
-          return (
-            <div key={category} className="mb-8">
-              <h2 className="text-lg font-bold mb-4">{category}</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {categoryDeals.map((deal) => {
-                  const CategoryIcon = getCategoryIcon(deal.category);
                   return (
-                    <Card 
-                      key={deal.id}
-                      className="cursor-pointer hover:shadow-lg transition-shadow"
-                      onClick={() => navigate(`/student/deals/${deal.id}`)}
-                    >
-                      <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-secondary/20 to-secondary/5">
-                        {deal.image_url ? (
-                          <img
-                            src={deal.image_url}
-                            alt={deal.image_alt || deal.title}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center">
-                            {CategoryIcon && <CategoryIcon className="h-12 w-12 text-secondary/40" />}
+                    <Link to={`/student/deal/${deal.id}`} key={deal.id} className="flex-shrink-0 w-[300px]">
+                      <Card className="transition-all hover:shadow-lg cursor-pointer h-full overflow-hidden">
+                        {deal.image_url && (
+                          <div className="aspect-video w-full overflow-hidden bg-muted">
+                            <img
+                              src={deal.image_url}
+                              alt={deal.image_alt || deal.title}
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
                           </div>
                         )}
-                      </div>
-                      <CardContent className="p-4">
-                        <h3 className="font-semibold mb-1">{deal.title}</h3>
-                        <p className="text-sm text-muted-foreground mb-2">
-                          {deal.businessName} • {deal.postcode}
-                          {deal._distanceMeters !== undefined && deal._distanceMeters !== null && (
-                            <span className="ml-2 text-primary font-medium">
-                              {formatDistance(deal._distanceMeters)}
-                            </span>
+                        <CardHeader className="pb-3">
+                          <div className="flex items-center gap-2 mb-2">
+                            {isBoosted && (
+                              <Badge className="bg-primary">
+                                <Sparkles className="h-3 w-3 mr-1" />
+                                Boosted
+                              </Badge>
+                            )}
+                            {(deal.discount_percent || deal.discount_amount) && (
+                              <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">
+                                {deal.discount_amount 
+                                  ? `£${deal.discount_amount} OFF` 
+                                  : `${deal.discount_percent}% OFF`}
+                              </Badge>
+                            )}
+                          </div>
+                          <CardTitle className="text-lg line-clamp-2">{deal.title}</CardTitle>
+                          {deal.description && (
+                            <CardDescription className="line-clamp-2">
+                              {deal.description}
+                            </CardDescription>
                           )}
-                        </p>
-                        <p className="text-sm line-clamp-2">{deal.description}</p>
-                      </CardContent>
-                    </Card>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="flex items-center gap-1 text-sm text-muted-foreground mb-2">
+                            <MapPin className="h-3 w-3" />
+                            <span className="truncate">{deal.business.name}</span>
+                          </div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Badge variant="secondary">{deal.category}</Badge>
+                            {deal.business.postcode_area && (
+                              <Badge variant="outline">{deal.business.postcode_area}</Badge>
+                            )}
+                            {deal.distance_meters !== undefined && deal.distance_meters !== null && (
+                              <span className="text-xs text-muted-foreground">
+                                {formatDistance(deal.distance_meters)}
+                              </span>
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </Link>
                   );
                 })}
               </div>
             </div>
-          );
-        })}
+          </div>
+        )}
+
+        {/* All Deals */}
+        <div className="mb-6">
+          <h2 className="text-xl font-bold mb-4">
+            {selectedCategory ? `${selectedCategory} Deals` : "All Deals"}
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {regularDeals.length === 0 ? (
+              <div className="col-span-full text-center py-12 text-muted-foreground">
+                <p className="font-medium">No deals match these filters</p>
+                <p className="text-sm mt-2">Try changing your search, category, or distance filters.</p>
+              </div>
+            ) : (
+              regularDeals.map((deal) => {
+                return (
+                  <Link to={`/student/deal/${deal.id}`} key={deal.id}>
+                    <Card className="transition-all hover:shadow-lg cursor-pointer h-full overflow-hidden">
+                      {deal.image_url && (
+                        <div className="aspect-video w-full overflow-hidden bg-muted">
+                          <img
+                            src={deal.image_url}
+                            alt={deal.image_alt || deal.title}
+                            className="w-full h-full object-cover"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                          />
+                        </div>
+                      )}
+                      <CardHeader className="pb-3">
+                        <div className="flex items-center gap-2 mb-2">
+                          {(deal.discount_percent || deal.discount_amount) && (
+                            <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">
+                              {deal.discount_amount 
+                                ? `£${deal.discount_amount} OFF` 
+                                : `${deal.discount_percent}% OFF`}
+                            </Badge>
+                          )}
+                        </div>
+                        <CardTitle className="text-lg line-clamp-2">{deal.title}</CardTitle>
+                        {deal.description && (
+                          <CardDescription className="line-clamp-2">
+                            {deal.description}
+                          </CardDescription>
+                        )}
+                      </CardHeader>
+                      <CardContent>
+                        <div className="flex items-center gap-1 text-sm text-muted-foreground mb-2">
+                          <MapPin className="h-3 w-3" />
+                          <span className="truncate">{deal.business.name}</span>
+                        </div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Badge variant="secondary">{deal.category}</Badge>
+                          {deal.business.postcode_area && (
+                            <Badge variant="outline">{deal.business.postcode_area}</Badge>
+                          )}
+                          {deal.distance_meters !== undefined && deal.distance_meters !== null && (
+                            <span className="text-xs text-muted-foreground">
+                              {formatDistance(deal.distance_meters)}
+                            </span>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </Link>
+                );
+              })
+            )}
+          </div>
+        </div>
       </div>
       <BottomNav />
     </div>

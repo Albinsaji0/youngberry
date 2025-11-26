@@ -18,6 +18,13 @@ interface Deal {
   image_alt: string | null;
   is_boosted: boolean;
   boost_expires_at: string | null;
+  discount_percent: number | null;
+  discount_amount: number | null;
+  start_date: string | null;
+  end_date: string | null;
+  days_of_week: number[] | null;
+  start_time: string | null;
+  end_time: string | null;
   business: {
     id: string;
     name: string;
@@ -215,6 +222,30 @@ export default function DealDetail() {
 
   const isBoosted = deal.is_boosted && (!deal.boost_expires_at || new Date(deal.boost_expires_at) > new Date());
 
+  const formatValidityPeriod = () => {
+    const parts: string[] = [];
+    
+    if (deal.days_of_week && deal.days_of_week.length > 0) {
+      const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      const days = deal.days_of_week.map(d => dayNames[d]).join(", ");
+      parts.push(days);
+    } else {
+      parts.push("Every day");
+    }
+
+    if (deal.start_time && deal.end_time) {
+      parts.push(`${deal.start_time.slice(0, 5)}–${deal.end_time.slice(0, 5)}`);
+    } else {
+      parts.push("All day");
+    }
+
+    if (deal.end_date) {
+      parts.push(`until ${new Date(deal.end_date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`);
+    }
+
+    return parts.join(" • ");
+  };
+
   return (
     <div className="min-h-screen bg-background pb-32">
       {/* Hero Image */}
@@ -224,6 +255,10 @@ export default function DealDetail() {
             src={deal.image_url}
             alt={deal.image_alt || deal.title}
             className="w-full h-full object-cover"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+              e.currentTarget.parentElement!.innerHTML = '<div class="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5"></div>';
+            }}
           />
         ) : (
           <div className="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5" />
@@ -278,12 +313,20 @@ export default function DealDetail() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
+              {(deal.discount_percent || deal.discount_amount) && (
+                <Badge variant="secondary" className="mb-3 bg-primary/10 text-primary border-primary/20 text-lg px-3 py-1">
+                  {deal.discount_amount 
+                    ? `£${deal.discount_amount} OFF` 
+                    : `${deal.discount_percent}% OFF`}
+                </Badge>
+              )}
               <h2 className="text-2xl font-bold mb-2">{deal.title}</h2>
               <p className="text-muted-foreground">{deal.description}</p>
             </div>
-            <Badge variant="outline" className="border-primary/50">
-              Ongoing offer
-            </Badge>
+            <div className="pt-2 border-t">
+              <p className="text-sm font-medium mb-1">Valid:</p>
+              <p className="text-sm text-muted-foreground">{formatValidityPeriod()}</p>
+            </div>
           </CardContent>
         </Card>
 

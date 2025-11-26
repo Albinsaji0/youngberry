@@ -143,14 +143,19 @@ export type Database = {
           business_id: string
           category: string
           created_at: string
+          days_of_week: number[] | null
           description: string | null
+          discount_amount: number | null
+          discount_percent: number | null
           end_date: string | null
+          end_time: string | null
           id: string
           image_alt: string | null
           image_url: string | null
           is_boosted: boolean
           redemption_count: number
           start_date: string | null
+          start_time: string | null
           status: string
           title: string
           updated_at: string
@@ -161,14 +166,19 @@ export type Database = {
           business_id: string
           category: string
           created_at?: string
+          days_of_week?: number[] | null
           description?: string | null
+          discount_amount?: number | null
+          discount_percent?: number | null
           end_date?: string | null
+          end_time?: string | null
           id?: string
           image_alt?: string | null
           image_url?: string | null
           is_boosted?: boolean
           redemption_count?: number
           start_date?: string | null
+          start_time?: string | null
           status?: string
           title: string
           updated_at?: string
@@ -179,14 +189,19 @@ export type Database = {
           business_id?: string
           category?: string
           created_at?: string
+          days_of_week?: number[] | null
           description?: string | null
+          discount_amount?: number | null
+          discount_percent?: number | null
           end_date?: string | null
+          end_time?: string | null
           id?: string
           image_alt?: string | null
           image_url?: string | null
           is_boosted?: boolean
           redemption_count?: number
           start_date?: string | null
+          start_time?: string | null
           status?: string
           title?: string
           updated_at?: string
