@@ -365,12 +365,12 @@ export default function StudentHome() {
           <CardContent className="space-y-4">
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="flex-1">
-                <Select value={selectedArea || ""} onValueChange={setSelectedArea}>
+                <Select value={selectedArea || "all"} onValueChange={(val) => setSelectedArea(val === "all" ? null : val)}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select your area..." />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">All areas</SelectItem>
+                    <SelectItem value="all">All areas</SelectItem>
                     {areas.map((area) => (
                       <SelectItem key={area} value={area}>
                         {area}
@@ -393,9 +393,9 @@ export default function StudentHome() {
               <div className="flex items-center gap-3">
                 <Label htmlFor="radius" className="text-sm">Distance:</Label>
                 <Select
-                  value={radiusKm?.toString() || ""}
+                  value={radiusKm?.toString() || "any"}
                   onValueChange={(val) => {
-                    setRadiusKm(val ? parseFloat(val) : null);
+                    setRadiusKm(val === "any" ? null : parseFloat(val));
                     fetchDeals();
                   }}
                 >
@@ -403,7 +403,7 @@ export default function StudentHome() {
                     <SelectValue placeholder="Any distance" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Any distance</SelectItem>
+                    <SelectItem value="any">Any distance</SelectItem>
                     <SelectItem value="0.5">Within 500m</SelectItem>
                     <SelectItem value="1">Within 1km</SelectItem>
                     <SelectItem value="2">Within 2km</SelectItem>
