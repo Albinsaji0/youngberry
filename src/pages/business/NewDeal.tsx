@@ -26,11 +26,27 @@ export default function NewDeal() {
   const [costPerUnit, setCostPerUnit] = useState("");
   const [goal, setGoal] = useState("");
   const [targetAudience, setTargetAudience] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [daysOfWeek, setDaysOfWeek] = useState<number[]>([]);
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
+  const [discountPercent, setDiscountPercent] = useState("");
+  const [discountAmount, setDiscountAmount] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
 
   const categories = ["Food", "Entertainment", "Groceries", "Hair & Beauty", "Tech", "Travel"];
+  const daysOfWeekOptions = [
+    { value: 0, label: "Mon" },
+    { value: 1, label: "Tue" },
+    { value: 2, label: "Wed" },
+    { value: 3, label: "Thu" },
+    { value: 4, label: "Fri" },
+    { value: 5, label: "Sat" },
+    { value: 6, label: "Sun" },
+  ];
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -185,6 +201,13 @@ export default function NewDeal() {
         is_boosted: isBoosted,
         image_url: imageUrl,
         image_alt: imageAlt || null,
+        start_date: startDate || null,
+        end_date: endDate || null,
+        days_of_week: daysOfWeek.length > 0 ? daysOfWeek : null,
+        start_time: startTime || null,
+        end_time: endTime || null,
+        discount_percent: discountPercent ? parseFloat(discountPercent) : null,
+        discount_amount: discountAmount ? parseFloat(discountAmount) : null,
       });
 
       if (error) throw error;
@@ -390,6 +413,124 @@ export default function NewDeal() {
                   )}
                 </div>
               </div>
+
+              {/* Discount Information */}
+              <Card className="border-primary/20">
+                <CardHeader>
+                  <CardTitle className="text-base">Discount Details</CardTitle>
+                  <CardDescription>Help students see how much they'll save</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="discountPercent">Discount % (Optional)</Label>
+                      <Input
+                        id="discountPercent"
+                        type="number"
+                        step="0.01"
+                        placeholder="e.g., 20"
+                        value={discountPercent}
+                        onChange={(e) => setDiscountPercent(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="discountAmount">Discount £ (Optional)</Label>
+                      <Input
+                        id="discountAmount"
+                        type="number"
+                        step="0.01"
+                        placeholder="e.g., 5.00"
+                        value={discountAmount}
+                        onChange={(e) => setDiscountAmount(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Add either percentage or fixed amount discount. This helps students see their savings.
+                  </p>
+                </CardContent>
+              </Card>
+
+              {/* Valid Period */}
+              <Card className="border-primary/20">
+                <CardHeader>
+                  <CardTitle className="text-base">When is this deal valid?</CardTitle>
+                  <CardDescription>Set date range, days, and times (all optional)</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="startDate">Start Date (Optional)</Label>
+                      <Input
+                        id="startDate"
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="endDate">End Date (Optional)</Label>
+                      <Input
+                        id="endDate"
+                        type="date"
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Days of Week (Optional)</Label>
+                    <div className="flex gap-2 flex-wrap">
+                      {daysOfWeekOptions.map((day) => (
+                        <div key={day.value} className="flex items-center space-x-2">
+                          <Checkbox
+                            id={`day-${day.value}`}
+                            checked={daysOfWeek.includes(day.value)}
+                            onCheckedChange={(checked) => {
+                              if (checked) {
+                                setDaysOfWeek([...daysOfWeek, day.value]);
+                              } else {
+                                setDaysOfWeek(daysOfWeek.filter((d) => d !== day.value));
+                              }
+                            }}
+                          />
+                          <Label htmlFor={`day-${day.value}`} className="cursor-pointer text-sm">
+                            {day.label}
+                          </Label>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Leave unchecked for "every day"
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label htmlFor="startTime">Start Time (Optional)</Label>
+                      <Input
+                        id="startTime"
+                        type="time"
+                        value={startTime}
+                        onChange={(e) => setStartTime(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="endTime">End Time (Optional)</Label>
+                      <Input
+                        id="endTime"
+                        type="time"
+                        value={endTime}
+                        onChange={(e) => setEndTime(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Leave times empty for "all day"
+                  </p>
+                </CardContent>
+              </Card>
 
               <div className="flex items-center space-x-2">
                 <Checkbox
