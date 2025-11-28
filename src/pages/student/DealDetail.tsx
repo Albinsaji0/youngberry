@@ -5,11 +5,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check, Heart, Clock, ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Flag } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check, Heart, Clock, ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Flag, UtensilsCrossed, ChevronDown, ExternalLink, Truck, Package } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import useEmblaCarousel from "embla-carousel-react";
 
@@ -18,8 +19,7 @@ interface Deal {
   title: string;
   description: string;
   category: string;
-  image_url: string | null;
-  image_urls: string[] | null;
+  deal_image_url: string | null;
   image_alt: string | null;
   is_boosted: boolean;
   boost_expires_at: string | null;
@@ -35,6 +35,8 @@ interface Deal {
   days_of_week: number[] | null;
   start_time: string | null;
   end_time: string | null;
+  fulfilment_type: string | null;
+  delivery_url: string | null;
   business: {
     id: string;
     name: string;
@@ -46,7 +48,18 @@ interface Deal {
     latitude: number | null;
     longitude: number | null;
     is_verified: boolean;
+    main_image_url: string | null;
+    gallery_image_urls: string[] | null;
   };
+}
+
+interface MenuItem {
+  id: string;
+  section_name: string;
+  name: string;
+  description: string | null;
+  price: number;
+  is_available: boolean;
 }
 
 export default function DealDetail() {
@@ -68,6 +81,9 @@ export default function DealDetail() {
   const [reportReason, setReportReason] = useState("");
   const [reportDetails, setReportDetails] = useState("");
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [loadingMenu, setLoadingMenu] = useState(false);
 
   useEffect(() => {
     fetchDeal();
@@ -103,7 +119,9 @@ export default function DealDetail() {
             opening_hours,
             latitude,
             longitude,
-            is_verified
+            is_verified,
+            main_image_url,
+            gallery_image_urls
           )
         `)
         .eq("id", id)
@@ -137,6 +155,28 @@ export default function DealDetail() {
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadMenu = async () => {
+    if (!deal?.business.id || menuItems.length > 0) return;
+    
+    setLoadingMenu(true);
+    try {
+      const { data, error } = await supabase
+        .from("menu_item")
+        .select("*")
+        .eq("business_id", deal.business.id)
+        .eq("is_available", true)
+        .order("section_name", { ascending: true })
+        .order("name", { ascending: true });
+
+      if (error) throw error;
+      setMenuItems(data || []);
+    } catch (error) {
+      console.error("Error loading menu:", error);
+    } finally {
+      setLoadingMenu(false);
     }
   };
 
@@ -450,6 +490,21 @@ export default function DealDetail() {
     }
   };
 
+  const handleDeliveryClick = () => {
+    if (deal?.delivery_url) {
+      window.open(deal.delivery_url, "_blank");
+      // Track event
+      import("@/lib/eventTracking").then(({ trackEvent }) => {
+        trackEvent({
+          eventType: "deal_delivery_click",
+          entityType: "deal",
+          entityId: deal.id,
+          metadata: { business_id: deal.business.id }
+        });
+      });
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-background">
@@ -488,7 +543,10 @@ export default function DealDetail() {
 
   const isBoosted = deal.is_boosted && (!deal.boost_expires_at || new Date(deal.boost_expires_at) > new Date());
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
-  const images = deal.image_urls && deal.image_urls.length > 0 ? deal.image_urls : (deal.image_url ? [deal.image_url] : []);
+  
+  // Business main image as hero, or deal image as fallback
+  const heroImage = deal.business.main_image_url || deal.deal_image_url;
+  
   const priceCalc = calculateDiscountedPrice();
   const businessOpen = isBusinessOpen();
   const todayHours = getTodayHours();
@@ -517,61 +575,38 @@ export default function DealDetail() {
     return parts.join(" • ");
   };
 
+  const getFulfilmentBadge = () => {
+    const type = deal.fulfilment_type || 'pickup';
+    switch (type) {
+      case 'pickup':
+        return <Badge variant="secondary" className="gap-1"><Package className="h-3 w-3" /> Pickup only</Badge>;
+      case 'delivery':
+        return <Badge variant="secondary" className="gap-1"><Truck className="h-3 w-3" /> Delivery available</Badge>;
+      case 'both':
+        return <Badge variant="secondary" className="gap-1"><Package className="h-3 w-3 mr-0.5" /><Truck className="h-3 w-3" /> Pickup & delivery</Badge>;
+      default:
+        return null;
+    }
+  };
+
+  const groupedMenuItems = menuItems.reduce((acc, item) => {
+    if (!acc[item.section_name]) {
+      acc[item.section_name] = [];
+    }
+    acc[item.section_name].push(item);
+    return acc;
+  }, {} as Record<string, MenuItem[]>);
+
   return (
     <div className="min-h-screen bg-background pb-32">
-      {/* Hero Image Carousel */}
+      {/* Hero Image */}
       <div className="relative h-80 overflow-hidden bg-muted">
-        {images.length > 0 ? (
-          <>
-            <div className="overflow-hidden h-full" ref={emblaRef}>
-              <div className="flex h-full">
-                {images.map((img, idx) => (
-                  <div key={idx} className="flex-[0_0_100%] min-w-0 h-full">
-                    <img
-                      src={img}
-                      alt={deal.image_alt || deal.title}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        e.currentTarget.src = '';
-                        e.currentTarget.style.display = 'none';
-                      }}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {images.length > 1 && (
-              <>
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full h-8 w-8 shadow-lg"
-                  onClick={() => emblaApi?.scrollPrev()}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full h-8 w-8 shadow-lg"
-                  onClick={() => emblaApi?.scrollNext()}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
-                  {images.map((_, idx) => (
-                    <div
-                      key={idx}
-                      className={`h-2 w-2 rounded-full transition-all ${
-                        idx === currentImageIndex ? 'bg-white w-6' : 'bg-white/50'
-                      }`}
-                    />
-                  ))}
-                </div>
-              </>
-            )}
-          </>
+        {heroImage ? (
+          <img
+            src={heroImage}
+            alt={deal.business.name}
+            className="w-full h-full object-cover"
+          />
         ) : (
           <div className="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5" />
         )}
@@ -604,6 +639,21 @@ export default function DealDetail() {
           )}
         </div>
       </div>
+
+      {/* Deal Image (if different from hero) */}
+      {deal.deal_image_url && deal.deal_image_url !== heroImage && (
+        <div className="max-w-2xl mx-auto px-4 pt-6">
+          <Card>
+            <CardContent className="p-0">
+              <img
+                src={deal.deal_image_url}
+                alt={deal.title}
+                className="w-full aspect-video object-cover rounded-lg"
+              />
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Content */}
       <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
@@ -640,6 +690,7 @@ export default function DealDetail() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Badge variant="secondary">{deal.category}</Badge>
+            {getFulfilmentBadge()}
             {deal.tags && deal.tags.map((tag) => (
               <Badge key={tag} variant="outline">{tag}</Badge>
             ))}
@@ -703,6 +754,73 @@ export default function DealDetail() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Delivery Button */}
+        {(deal.fulfilment_type === 'delivery' || deal.fulfilment_type === 'both') && deal.delivery_url && (
+          <Card>
+            <CardContent className="pt-6 space-y-3">
+              <Button onClick={handleDeliveryClick} className="w-full" size="lg">
+                <ExternalLink className="h-4 w-4 mr-2" />
+                Order online on restaurant website
+              </Button>
+              <p className="text-xs text-muted-foreground text-center">
+                You'll be redirected to the restaurant's website to complete your order
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Menu Section */}
+        {menuItems.length > 0 || !loadingMenu ? (
+          <Card>
+            <Collapsible open={menuOpen} onOpenChange={(open) => {
+              setMenuOpen(open);
+              if (open) loadMenu();
+            }}>
+              <CollapsibleTrigger asChild>
+                <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="flex items-center gap-2">
+                      <UtensilsCrossed className="h-5 w-5" />
+                      View Menu
+                    </CardTitle>
+                    <ChevronDown className={`h-5 w-5 transition-transform ${menuOpen ? 'rotate-180' : ''}`} />
+                  </div>
+                </CardHeader>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <CardContent>
+                  {loadingMenu ? (
+                    <div className="text-center py-4 text-muted-foreground">Loading menu...</div>
+                  ) : menuItems.length === 0 ? (
+                    <div className="text-center py-4 text-muted-foreground">Menu not available</div>
+                  ) : (
+                    <div className="space-y-6">
+                      {Object.entries(groupedMenuItems).map(([section, items]) => (
+                        <div key={section}>
+                          <h3 className="font-semibold text-lg mb-3 border-b pb-2">{section}</h3>
+                          <div className="space-y-2">
+                            {items.map((item) => (
+                              <div key={item.id} className="flex justify-between items-start">
+                                <div className="flex-1">
+                                  <p className="font-medium">{item.name}</p>
+                                  {item.description && (
+                                    <p className="text-sm text-muted-foreground">{item.description}</p>
+                                  )}
+                                </div>
+                                <p className="font-semibold ml-4">£{item.price.toFixed(2)}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </CollapsibleContent>
+            </Collapsible>
+          </Card>
+        ) : null}
 
         {/* Fine Print / Terms */}
         {deal.exclusions_text && (
