@@ -84,6 +84,9 @@ export default function DealDetail() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [loadingMenu, setLoadingMenu] = useState(false);
+  
+  // ALL HOOKS MUST BE CALLED BEFORE ANY CONDITIONAL RETURNS
+  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
 
   useEffect(() => {
     fetchDeal();
@@ -542,7 +545,6 @@ export default function DealDetail() {
   }
 
   const isBoosted = deal.is_boosted && (!deal.boost_expires_at || new Date(deal.boost_expires_at) > new Date());
-  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
   
   // Business main image as hero, or deal image as fallback
   const heroImage = deal.business.main_image_url || deal.deal_image_url;
