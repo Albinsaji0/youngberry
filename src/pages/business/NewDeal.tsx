@@ -194,7 +194,7 @@ export default function NewDeal() {
         imageUrl = publicUrl;
       }
 
-      const { error } = await supabase.from("deal").insert({
+      const { data, error } = await supabase.from("deal").insert({
         business_id: businessData.id,
         title,
         description,
@@ -210,17 +210,31 @@ export default function NewDeal() {
         discount_percent: discountPercent ? parseFloat(discountPercent) : null,
         discount_amount: discountAmount ? parseFloat(discountAmount) : null,
         average_order_value: averageOrderValue ? parseFloat(averageOrderValue) : 10.00,
-      });
+      }).select().single();
 
       if (error) throw error;
 
-      toast({ title: "Deal created successfully!" });
+      // Track event
+      import("@/lib/eventTracking").then(({ trackEvent }) => {
+        trackEvent({
+          eventType: "deal_create",
+          entityType: "deal",
+          entityId: data?.id,
+          metadata: { title, category, is_boosted: isBoosted }
+        });
+      });
+
+      toast({ 
+        title: "Deal created successfully!",
+        description: "Your deal is now live and visible to students"
+      });
       navigate("/business/dashboard");
     } catch (error: any) {
+      console.error("Error creating deal:", error);
       toast({
         variant: "destructive",
         title: "Failed to create deal",
-        description: error.message,
+        description: error.message || "Please try again"
       });
     } finally {
       setLoading(false);

@@ -79,9 +79,19 @@ export default function StudentSignup() {
           }
         }
 
+        // Track signup event
+        import("@/lib/eventTracking").then(({ trackEvent }) => {
+          trackEvent({
+            eventType: "user_signup",
+            entityType: "user",
+            entityId: authData.user.id,
+            metadata: { role: "student" }
+          });
+        });
+
         toast({
           title: "Account created!",
-          description: "Welcome to Youngberry",
+          description: "Welcome to Youngberry"
         });
 
         navigate("/student/home");
@@ -91,7 +101,7 @@ export default function StudentSignup() {
       toast({
         variant: "destructive",
         title: "Signup failed",
-        description: error.message || "An unexpected error occurred. Please try again.",
+        description: error.message || "An unexpected error occurred. Please try again."
       });
     } finally {
       setLoading(false);

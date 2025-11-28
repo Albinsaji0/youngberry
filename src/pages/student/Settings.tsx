@@ -7,11 +7,12 @@ import { useToast } from "@/hooks/use-toast";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useEffect, useState } from "react";
-import { Bell, MapPin, FileText, HelpCircle, Shield, User } from "lucide-react";
+import { Bell, MapPin, FileText, HelpCircle, Shield, User, Trash2, LogOut } from "lucide-react";
 
 interface Preferences {
   notify_new_deals: boolean;
@@ -35,6 +36,7 @@ export default function StudentSettings() {
   const [supportDialogOpen, setSupportDialogOpen] = useState(false);
   const [supportSubject, setSupportSubject] = useState("");
   const [supportMessage, setSupportMessage] = useState("");
+  const [deletionReason, setDeletionReason] = useState("");
 
   useEffect(() => {
     fetchPreferences();
@@ -137,8 +139,77 @@ export default function StudentSettings() {
       console.error("Error submitting support request:", error);
       toast({
         title: "Error",
-        description: "Couldn't send your support request",
+        description: "Couldn't send your support request. Please try again.",
         variant: "destructive",
+      });
+    }
+  };
+
+  const handleRequestDeletion = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { error } = await supabase
+        .from("deletion_request")
+        .insert({
+          user_id: user.id,
+          role: "student",
+          reason: deletionReason || null,
+          status: "pending"
+        });
+
+      if (error) throw error;
+
+      // Track event
+      import("@/lib/eventTracking").then(({ trackEvent }) => {
+        trackEvent({
+          eventType: "user_login",
+          metadata: { action: "deletion_requested" }
+        });
+      });
+
+      toast({
+        title: "Deletion request submitted",
+        description: "Your request has been recorded and will be processed soon."
+      });
+
+      setDeletionReason("");
+    } catch (error) {
+      console.error("Error submitting deletion request:", error);
+      toast({
+        title: "Error",
+        description: "Couldn't submit your deletion request. Please try again.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      // Track logout event
+      import("@/lib/eventTracking").then(({ trackEvent }) => {
+        trackEvent({
+          eventType: "user_login",
+          metadata: { action: "logout" }
+        });
+      });
+
+      await supabase.auth.signOut();
+      sessionStorage.clear();
+      
+      toast({
+        title: "Logged out",
+        description: "See you next time!"
+      });
+
+      navigate("/login");
+    } catch (error) {
+      console.error("Logout error:", error);
+      toast({
+        title: "Error",
+        description: "Couldn't log out. Please try again.",
+        variant: "destructive"
       });
     }
   };
@@ -330,6 +401,62 @@ export default function StudentSettings() {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
+          </CardContent>
+        </Card>
+
+        {/* Account Actions */}
+        <Card className="border-destructive/50">
+          <CardHeader>
+            <CardTitle className="text-lg text-destructive">Account Actions</CardTitle>
+            <CardDescription>Manage your account and data</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Button
+              variant="outline"
+              className="w-full justify-start"
+              onClick={handleLogout}
+            >
+              <LogOut className="h-4 w-4 mr-2" />
+              Log Out
+            </Button>
+
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="destructive" className="w-full justify-start">
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Request Account Deletion
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Request Account Deletion</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This will submit a request to delete your account and all associated data. 
+                    Our team will review and process your request within 30 days as per GDPR requirements.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <div className="py-4">
+                  <Label htmlFor="deletion-reason">Reason (optional)</Label>
+                  <Textarea
+                    id="deletion-reason"
+                    placeholder="Tell us why you're leaving (helps us improve)..."
+                    value={deletionReason}
+                    onChange={(e) => setDeletionReason(e.target.value)}
+                    rows={3}
+                    className="mt-2"
+                  />
+                </div>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={handleRequestDeletion}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    Submit Request
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </CardContent>
         </Card>
       </div>

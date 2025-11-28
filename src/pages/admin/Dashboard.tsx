@@ -55,9 +55,36 @@ export default function AdminDashboard() {
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
-    toast({ title: "Logged out successfully" });
-    navigate("/login");
+    try {
+      // Track logout event
+      import("@/lib/eventTracking").then(({ trackEvent }) => {
+        trackEvent({
+          eventType: "user_login",
+          metadata: { action: "logout" }
+        });
+      });
+
+      // Sign out from Supabase
+      await supabase.auth.signOut();
+      
+      // Clear any local state
+      sessionStorage.clear();
+      
+      toast({ 
+        title: "Logged out successfully",
+        description: "See you next time!"
+      });
+      
+      // Redirect to login
+      navigate("/login");
+    } catch (error) {
+      console.error("Logout error:", error);
+      toast({
+        title: "Logout failed",
+        description: "Please try again",
+        variant: "destructive"
+      });
+    }
   };
 
   return (
@@ -204,6 +231,9 @@ export default function AdminDashboard() {
               </Button>
               <Button asChild variant="outline" className="w-full">
                 <Link to="/admin/support">Support Requests</Link>
+              </Button>
+              <Button asChild variant="outline" className="w-full">
+                <Link to="/admin/deletion-requests">Deletion Requests</Link>
               </Button>
               <Button asChild variant="outline" className="w-full">
                 <Link to="/admin/audit-log">Audit Log</Link>

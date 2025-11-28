@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useOutletContext, useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { OpeningHoursEditor } from "@/components/business/OpeningHoursEditor";
-import { Loader2, Upload, CheckCircle, X } from "lucide-react";
+import { Loader2, Upload, CheckCircle, X, LogOut, FileText, Shield } from "lucide-react";
 
 interface Business {
   id: string;
@@ -46,6 +46,7 @@ const CATEGORIES = [
 
 export default function BusinessSettings() {
   const { business: contextBusiness } = useOutletContext<{ business: Business }>();
+  const navigate = useNavigate();
   const { toast } = useToast();
   const [business, setBusiness] = useState<Business | null>(null);
   const [email, setEmail] = useState("");
@@ -87,10 +88,40 @@ export default function BusinessSettings() {
       if (businessError) throw businessError;
       setBusiness(businessData);
     } catch (error: any) {
+      console.error("Error loading business:", error);
       toast({
         variant: "destructive",
         title: "Error loading business",
-        description: error.message,
+        description: error.message || "Please try again"
+      });
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      // Track logout event
+      import("@/lib/eventTracking").then(({ trackEvent }) => {
+        trackEvent({
+          eventType: "user_login",
+          metadata: { action: "logout", role: "business" }
+        });
+      });
+
+      await supabase.auth.signOut();
+      sessionStorage.clear();
+      
+      toast({
+        title: "Logged out",
+        description: "See you next time!"
+      });
+
+      window.location.href = "/login";
+    } catch (error) {
+      console.error("Logout error:", error);
+      toast({
+        title: "Error",
+        description: "Couldn't log out. Please try again.",
+        variant: "destructive"
       });
     }
   };
@@ -98,6 +129,10 @@ export default function BusinessSettings() {
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !business) return;
+
+    // TODO: Production - Add file type validation (only images)
+    // TODO: Production - Add file size limit (e.g., max 5MB)
+    // TODO: Production - Add image dimension validation
 
     setUploading(true);
     try {
@@ -592,6 +627,38 @@ export default function BusinessSettings() {
                 Contact support to change your email address
               </p>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Legal & Account Actions */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Shield className="h-5 w-5" />
+              Legal & Account
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Button variant="outline" className="w-full justify-start" asChild>
+              <Link to="/legal/terms">
+                <FileText className="h-4 w-4 mr-2" />
+                Terms & Conditions
+              </Link>
+            </Button>
+            <Button variant="outline" className="w-full justify-start" asChild>
+              <Link to="/legal/privacy">
+                <FileText className="h-4 w-4 mr-2" />
+                Privacy Policy
+              </Link>
+            </Button>
+            <Button
+              variant="outline"
+              className="w-full justify-start"
+              onClick={handleLogout}
+            >
+              <LogOut className="h-4 w-4 mr-2" />
+              Log Out
+            </Button>
           </CardContent>
         </Card>
       </div>
