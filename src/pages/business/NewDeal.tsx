@@ -34,6 +34,8 @@ export default function NewDeal() {
   const [discountPercent, setDiscountPercent] = useState("");
   const [discountAmount, setDiscountAmount] = useState("");
   const [averageOrderValue, setAverageOrderValue] = useState("");
+  const [fulfilmentType, setFulfilmentType] = useState("pickup");
+  const [deliveryUrl, setDeliveryUrl] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -194,13 +196,24 @@ export default function NewDeal() {
         imageUrl = publicUrl;
       }
 
+      // Validate delivery URL if delivery is enabled
+      if ((fulfilmentType === 'delivery' || fulfilmentType === 'both') && !deliveryUrl) {
+        toast({
+          variant: "destructive",
+          title: "Delivery URL required",
+          description: "Please provide a delivery website URL when delivery is available",
+        });
+        setLoading(false);
+        return;
+      }
+
       const { data, error } = await supabase.from("deal").insert({
         business_id: businessData.id,
         title,
         description,
         category,
         is_boosted: isBoosted,
-        image_url: imageUrl,
+        deal_image_url: imageUrl,
         image_alt: imageAlt || null,
         start_date: startDate || null,
         end_date: endDate || null,
@@ -210,6 +223,8 @@ export default function NewDeal() {
         discount_percent: discountPercent ? parseFloat(discountPercent) : null,
         discount_amount: discountAmount ? parseFloat(discountAmount) : null,
         average_order_value: averageOrderValue ? parseFloat(averageOrderValue) : 10.00,
+        fulfilment_type: fulfilmentType,
+        delivery_url: deliveryUrl || null,
       }).select().single();
 
       if (error) throw error;
@@ -426,9 +441,45 @@ export default function NewDeal() {
                         onChange={(e) => setImageAlt(e.target.value)}
                       />
                     </div>
+                   )}
+                 </div>
+               </div>
+
+              {/* Fulfilment Options */}
+              <Card className="border-primary/20">
+                <CardHeader>
+                  <CardTitle className="text-base">How is this deal fulfilled?</CardTitle>
+                  <CardDescription>Choose pickup, delivery, or both</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <Select value={fulfilmentType} onValueChange={setFulfilmentType}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="pickup">Pickup only</SelectItem>
+                      <SelectItem value="delivery">Delivery available</SelectItem>
+                      <SelectItem value="both">Pickup & delivery</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  
+                  {(fulfilmentType === 'delivery' || fulfilmentType === 'both') && (
+                    <div className="space-y-2">
+                      <Label htmlFor="deliveryUrl">Delivery Website URL *</Label>
+                      <Input
+                        id="deliveryUrl"
+                        type="url"
+                        placeholder="https://your-restaurant.com/order"
+                        value={deliveryUrl}
+                        onChange={(e) => setDeliveryUrl(e.target.value)}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Students will be redirected to this URL to complete their order
+                      </p>
+                    </div>
                   )}
-                </div>
-              </div>
+                </CardContent>
+              </Card>
 
               {/* Discount Information */}
               <Card className="border-primary/20">

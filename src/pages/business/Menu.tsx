@@ -25,7 +25,7 @@ interface MenuItem {
   description: string | null;
   price: number;
   is_available: boolean;
-  category: string | null;
+  section_name: string;
   created_at: string;
   updated_at: string;
 }
@@ -41,7 +41,7 @@ export default function BusinessMenu() {
     name: "",
     description: "",
     price: "",
-    category: "",
+    section_name: "",
     is_available: true,
   });
 
@@ -57,7 +57,7 @@ export default function BusinessMenu() {
         .from("menu_item")
         .select("*")
         .eq("business_id", business.id)
-        .order("category", { ascending: true })
+        .order("section_name", { ascending: true })
         .order("name", { ascending: true });
 
       if (error) throw error;
@@ -80,7 +80,7 @@ export default function BusinessMenu() {
         name: item.name,
         description: item.description || "",
         price: item.price.toString(),
-        category: item.category || "",
+        section_name: item.section_name,
         is_available: item.is_available,
       });
     } else {
@@ -89,7 +89,7 @@ export default function BusinessMenu() {
         name: "",
         description: "",
         price: "",
-        category: "",
+        section_name: "",
         is_available: true,
       });
     }
@@ -117,12 +117,21 @@ export default function BusinessMenu() {
         return;
       }
 
+      if (!formData.section_name.trim()) {
+        toast({
+          variant: "destructive",
+          title: "Section required",
+          description: "Please enter a section name (e.g., 'Mains', 'Drinks')",
+        });
+        return;
+      }
+
       const itemData = {
         business_id: business.id,
         name: formData.name.trim(),
         description: formData.description.trim() || null,
         price,
-        category: formData.category.trim() || null,
+        section_name: formData.section_name.trim(),
         is_available: formData.is_available,
       };
 
@@ -252,7 +261,7 @@ export default function BusinessMenu() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Item</TableHead>
-                    <TableHead>Category</TableHead>
+                    <TableHead>Section</TableHead>
                     <TableHead>Price</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Actions</TableHead>
@@ -269,7 +278,7 @@ export default function BusinessMenu() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell>{item.category || "—"}</TableCell>
+                      <TableCell>{item.section_name}</TableCell>
                       <TableCell>£{item.price.toFixed(2)}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
@@ -351,12 +360,12 @@ export default function BusinessMenu() {
                 />
               </div>
               <div>
-                <Label htmlFor="category">Category</Label>
+                <Label htmlFor="section_name">Section *</Label>
                 <Input
-                  id="category"
-                  value={formData.category}
-                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  placeholder="e.g. Mains"
+                  id="section_name"
+                  value={formData.section_name}
+                  onChange={(e) => setFormData({ ...formData, section_name: e.target.value })}
+                  placeholder="e.g. Burgers, Pizza, Drinks"
                 />
               </div>
             </div>

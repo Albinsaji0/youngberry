@@ -22,6 +22,8 @@ interface Business {
   postcode_area: string | null;
   logo_url: string | null;
   banner_url: string | null;
+  main_image_url: string | null;
+  gallery_image_urls: string[] | null;
   category: string | null;
   tags: string[] | null;
   phone_number: string | null;
@@ -240,6 +242,8 @@ export default function BusinessSettings() {
           postcode_area: business.postcode_area,
           logo_url: business.logo_url,
           banner_url: business.banner_url,
+          main_image_url: business.main_image_url,
+          gallery_image_urls: business.gallery_image_urls,
           category: business.category,
           tags: business.tags,
           supports_orders: supportsOrders,
@@ -371,6 +375,180 @@ export default function BusinessSettings() {
                     Upload Logo
                   </Button>
                 </div>
+              </div>
+            </div>
+
+            {/* Main Hero Image */}
+            <div>
+              <Label>Main Hero Image</Label>
+              <p className="text-sm text-muted-foreground mb-2">
+                Main image shown at top of your deals (1200x600 recommended)
+              </p>
+              {business.main_image_url && (
+                <div className="mt-2 mb-3 relative aspect-[2/1] w-full rounded-lg overflow-hidden">
+                  <img
+                    src={business.main_image_url}
+                    alt="Main hero"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <Input
+                  id="main-image-upload"
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file || !business) return;
+
+                    setUploading(true);
+                    try {
+                      const { data: { user } } = await supabase.auth.getUser();
+                      if (!user) throw new Error("Not authenticated");
+
+                      const fileExt = file.name.split(".").pop();
+                      const fileName = `${user.id}/main-${Date.now()}.${fileExt}`;
+
+                      const { error: uploadError } = await supabase.storage
+                        .from("business-logos")
+                        .upload(fileName, file, { upsert: true });
+
+                      if (uploadError) throw uploadError;
+
+                      const { data: { publicUrl } } = supabase.storage
+                        .from("business-logos")
+                        .getPublicUrl(fileName);
+
+                      setBusiness({ ...business, main_image_url: publicUrl });
+
+                      toast({
+                        title: "Main image uploaded",
+                        description: "Remember to save changes to update your profile.",
+                      });
+                    } catch (error: any) {
+                      toast({
+                        variant: "destructive",
+                        title: "Upload failed",
+                        description: error.message,
+                      });
+                    } finally {
+                      setUploading(false);
+                    }
+                  }}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => document.getElementById("main-image-upload")?.click()}
+                  disabled={uploading}
+                >
+                  {uploading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
+                  Upload Main Image
+                </Button>
+                {business.main_image_url && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setBusiness({ ...business, main_image_url: null })}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {/* Gallery Images */}
+            <div>
+              <Label>Gallery Images</Label>
+              <p className="text-sm text-muted-foreground mb-2">
+                Additional images showcasing your business
+              </p>
+              {business.gallery_image_urls && business.gallery_image_urls.length > 0 && (
+                <div className="grid grid-cols-3 gap-2 mb-3">
+                  {business.gallery_image_urls.map((url, idx) => (
+                    <div key={idx} className="relative aspect-square rounded-lg overflow-hidden bg-muted">
+                      <img src={url} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" />
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="absolute top-1 right-1 h-6 w-6 p-0"
+                        onClick={() => {
+                          const newGallery = business.gallery_image_urls?.filter((_, i) => i !== idx) || [];
+                          setBusiness({ ...business, gallery_image_urls: newGallery });
+                        }}
+                      >
+                        <X className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <Input
+                  id="gallery-upload"
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={async (e) => {
+                    const files = Array.from(e.target.files || []);
+                    if (files.length === 0 || !business) return;
+
+                    setUploading(true);
+                    try {
+                      const { data: { user } } = await supabase.auth.getUser();
+                      if (!user) throw new Error("Not authenticated");
+
+                      const uploadedUrls: string[] = [];
+                      
+                      for (const file of files) {
+                        const fileExt = file.name.split(".").pop();
+                        const fileName = `${user.id}/gallery-${Date.now()}-${Math.random().toString(36).substr(2, 9)}.${fileExt}`;
+
+                        const { error: uploadError } = await supabase.storage
+                          .from("business-logos")
+                          .upload(fileName, file, { upsert: true });
+
+                        if (uploadError) throw uploadError;
+
+                        const { data: { publicUrl } } = supabase.storage
+                          .from("business-logos")
+                          .getPublicUrl(fileName);
+
+                        uploadedUrls.push(publicUrl);
+                      }
+
+                      setBusiness({ 
+                        ...business, 
+                        gallery_image_urls: [...(business.gallery_image_urls || []), ...uploadedUrls] 
+                      });
+
+                      toast({
+                        title: "Gallery images uploaded",
+                        description: "Remember to save changes to update your profile.",
+                      });
+                    } catch (error: any) {
+                      toast({
+                        variant: "destructive",
+                        title: "Upload failed",
+                        description: error.message,
+                      });
+                    } finally {
+                      setUploading(false);
+                    }
+                  }}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => document.getElementById("gallery-upload")?.click()}
+                  disabled={uploading}
+                >
+                  {uploading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
+                  Add Gallery Images
+                </Button>
               </div>
             </div>
 

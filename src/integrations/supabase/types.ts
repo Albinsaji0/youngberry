@@ -153,12 +153,14 @@ export type Database = {
           category: string | null
           city: string | null
           created_at: string
+          gallery_image_urls: string[] | null
           id: string
           is_suspended: boolean
           is_verified: boolean | null
           latitude: number | null
           logo_url: string | null
           longitude: number | null
+          main_image_url: string | null
           name: string
           opening_hours: Json | null
           owner_user_id: string
@@ -183,12 +185,14 @@ export type Database = {
           category?: string | null
           city?: string | null
           created_at?: string
+          gallery_image_urls?: string[] | null
           id?: string
           is_suspended?: boolean
           is_verified?: boolean | null
           latitude?: number | null
           logo_url?: string | null
           longitude?: number | null
+          main_image_url?: string | null
           name: string
           opening_hours?: Json | null
           owner_user_id: string
@@ -213,12 +217,14 @@ export type Database = {
           category?: string | null
           city?: string | null
           created_at?: string
+          gallery_image_urls?: string[] | null
           id?: string
           is_suspended?: boolean
           is_verified?: boolean | null
           latitude?: number | null
           logo_url?: string | null
           longitude?: number | null
+          main_image_url?: string | null
           name?: string
           opening_hours?: Json | null
           owner_user_id?: string
@@ -275,6 +281,8 @@ export type Database = {
           cooldown_days: number | null
           created_at: string
           days_of_week: number[] | null
+          deal_image_url: string | null
+          delivery_url: string | null
           description: string | null
           discount_amount: number | null
           discount_percent: number | null
@@ -282,6 +290,7 @@ export type Database = {
           end_date: string | null
           end_time: string | null
           exclusions_text: string | null
+          fulfilment_type: string | null
           id: string
           image_alt: string | null
           image_url: string | null
@@ -308,6 +317,8 @@ export type Database = {
           cooldown_days?: number | null
           created_at?: string
           days_of_week?: number[] | null
+          deal_image_url?: string | null
+          delivery_url?: string | null
           description?: string | null
           discount_amount?: number | null
           discount_percent?: number | null
@@ -315,6 +326,7 @@ export type Database = {
           end_date?: string | null
           end_time?: string | null
           exclusions_text?: string | null
+          fulfilment_type?: string | null
           id?: string
           image_alt?: string | null
           image_url?: string | null
@@ -341,6 +353,8 @@ export type Database = {
           cooldown_days?: number | null
           created_at?: string
           days_of_week?: number[] | null
+          deal_image_url?: string | null
+          delivery_url?: string | null
           description?: string | null
           discount_amount?: number | null
           discount_percent?: number | null
@@ -348,6 +362,7 @@ export type Database = {
           end_date?: string | null
           end_time?: string | null
           exclusions_text?: string | null
+          fulfilment_type?: string | null
           id?: string
           image_alt?: string | null
           image_url?: string | null
@@ -632,6 +647,7 @@ export type Database = {
           is_available: boolean
           name: string
           price: number
+          section_name: string
           updated_at: string
         }
         Insert: {
@@ -643,6 +659,7 @@ export type Database = {
           is_available?: boolean
           name: string
           price: number
+          section_name: string
           updated_at?: string
         }
         Update: {
@@ -654,6 +671,7 @@ export type Database = {
           is_available?: boolean
           name?: string
           price?: number
+          section_name?: string
           updated_at?: string
         }
         Relationships: [
