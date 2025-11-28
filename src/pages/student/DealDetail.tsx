@@ -6,7 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check, Heart, Clock, ChevronLeft, ChevronRight, AlertCircle, CheckCircle } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check, Heart, Clock, ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Flag } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import useEmblaCarousel from "embla-carousel-react";
 
@@ -61,6 +64,10 @@ export default function DealDetail() {
   const [redemptionCount, setRedemptionCount] = useState(0);
   const [lastRedemptionDate, setLastRedemptionDate] = useState<Date | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
+  const [reportReason, setReportReason] = useState("");
+  const [reportDetails, setReportDetails] = useState("");
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
 
   useEffect(() => {
     fetchDeal();
@@ -242,22 +249,67 @@ export default function DealDetail() {
   const getRedemptionMessage = () => {
     if (!deal) return "";
 
-    if (deal.max_redemptions_per_student && redemptionCount >= deal.max_redemptions_per_student) {
-      return "You've already used this offer the maximum allowed times.";
-    }
-
-    if (deal.cooldown_days && lastRedemptionDate) {
-      const daysSinceLastRedemption = Math.floor(
-        (Date.now() - lastRedemptionDate.getTime()) / (1000 * 60 * 60 * 24)
-      );
-      if (daysSinceLastRedemption < deal.cooldown_days) {
-        const nextRedemptionDate = new Date(lastRedemptionDate);
-        nextRedemptionDate.setDate(nextRedemptionDate.getDate() + deal.cooldown_days);
-        return `You can use this offer again on ${nextRedemptionDate.toLocaleDateString("en-GB")}`;
+    if (!canRedeem()) {
+      if (deal.max_redemptions_per_student && redemptionCount >= deal.max_redemptions_per_student) {
+        return `You've reached the maximum of ${deal.max_redemptions_per_student} redemption${deal.max_redemptions_per_student > 1 ? 's' : ''} for this deal.`;
+      }
+      
+      if (deal.cooldown_days && lastRedemptionDate) {
+        const daysSinceLastRedemption = Math.floor(
+          (Date.now() - lastRedemptionDate.getTime()) / (1000 * 60 * 60 * 24)
+        );
+        const daysRemaining = deal.cooldown_days - daysSinceLastRedemption;
+        return `You can redeem this deal again in ${daysRemaining} day${daysRemaining > 1 ? 's' : ''}.`;
       }
     }
 
     return "";
+  };
+
+  const handleSubmitReport = async () => {
+    if (!reportReason || !deal) return;
+
+    setIsSubmittingReport(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        toast({
+          title: "Please log in",
+          description: "You must be logged in to report a deal",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      const { error } = await supabase.from("deal_report").insert({
+        deal_id: deal.id,
+        business_id: deal.business.id,
+        student_user_id: user.id,
+        reason: reportReason,
+        details: reportDetails || null,
+        status: "open"
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Report submitted",
+        description: "Thank you for helping us maintain quality. We'll review this report."
+      });
+
+      setReportDialogOpen(false);
+      setReportReason("");
+      setReportDetails("");
+    } catch (error) {
+      console.error("Error submitting report:", error);
+      toast({
+        title: "Error submitting report",
+        description: "Please try again",
+        variant: "destructive"
+      });
+    } finally {
+      setIsSubmittingReport(false);
+    }
   };
 
   const calculateDiscountedPrice = () => {
@@ -727,6 +779,19 @@ export default function DealDetail() {
                 <p className="text-sm">Map preview coming soon</p>
               </div>
             </div>
+
+            {/* Report Problem Link */}
+            <div className="pt-2 border-t">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setReportDialogOpen(true)}
+                className="w-full text-muted-foreground hover:text-destructive"
+              >
+                <Flag className="h-4 w-4 mr-2" />
+                Report a problem with this deal
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -796,6 +861,53 @@ export default function DealDetail() {
             <p className="text-xs text-muted-foreground text-center">
               Note: This is a test code for development. Real codes will be implemented soon.
             </p>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Report Dialog */}
+      <Dialog open={reportDialogOpen} onOpenChange={setReportDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Report a Problem</DialogTitle>
+            <DialogDescription>
+              Help us maintain quality. Tell us what's wrong with this deal.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="reason">Reason</Label>
+              <Select value={reportReason} onValueChange={setReportReason}>
+                <SelectTrigger id="reason">
+                  <SelectValue placeholder="Select a reason..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="merchant_refused">Merchant refused discount</SelectItem>
+                  <SelectItem value="misleading_offer">Misleading offer</SelectItem>
+                  <SelectItem value="rude_staff">Rude or unprofessional staff</SelectItem>
+                  <SelectItem value="deal_unavailable">Deal not available</SelectItem>
+                  <SelectItem value="expired">Deal is expired</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="details">Details (optional)</Label>
+              <Textarea
+                id="details"
+                placeholder="Tell us more about the issue..."
+                value={reportDetails}
+                onChange={(e) => setReportDetails(e.target.value)}
+                rows={4}
+              />
+            </div>
+            <Button
+              onClick={handleSubmitReport}
+              disabled={!reportReason || isSubmittingReport}
+              className="w-full"
+            >
+              {isSubmittingReport ? "Submitting..." : "Submit Report"}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

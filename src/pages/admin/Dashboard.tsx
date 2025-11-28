@@ -182,8 +182,11 @@ export default function AdminDashboard() {
               <CardTitle>Platform Configuration</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
-              <Button asChild className="w-full">
+              <Button asChild variant="outline" className="w-full">
                 <Link to="/admin/categories">Categories</Link>
+              </Button>
+              <Button asChild variant="outline" className="w-full">
+                <Link to="/admin/areas">Areas & Locations</Link>
               </Button>
               <Button asChild variant="outline" className="w-full">
                 <Link to="/admin/settings">Global Settings</Link>
@@ -198,6 +201,9 @@ export default function AdminDashboard() {
             <CardContent className="space-y-2">
               <Button asChild className="w-full">
                 <Link to="/admin/announcements">Announcements</Link>
+              </Button>
+              <Button asChild variant="outline" className="w-full">
+                <Link to="/admin/support">Support Requests</Link>
               </Button>
               <Button asChild variant="outline" className="w-full">
                 <Link to="/admin/audit-log">Audit Log</Link>
