@@ -15,6 +15,9 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // TODO: Production - Check if user is suspended and block access
+    // Query profiles table for is_suspended flag and redirect to suspended page
+
     // Set up auth state listener
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {

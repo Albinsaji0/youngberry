@@ -46,12 +46,22 @@ export default function Login() {
           
           role = "student";
         }
+
+        // Track login event
+        import("@/lib/eventTracking").then(({ trackEvent }) => {
+          trackEvent({
+            eventType: "user_login",
+            entityType: "user",
+            entityId: data.user.id,
+            metadata: { role }
+          });
+        });
         
         navigate(getRoleRedirectPath(role));
         
         toast({
           title: "Welcome back!",
-          description: `Logged in as ${role}`,
+          description: `Logged in as ${role}`
         });
       }
     } catch (error: any) {
@@ -101,12 +111,14 @@ export default function Login() {
               {loading ? "Signing in..." : "Log in"}
             </Button>
           </form>
-          <div className="mt-4 text-center text-sm space-y-1">
+            <div className="mt-4 text-center text-sm space-y-1">
             <Link to="/signup/student" className="text-primary hover:underline">
               Student sign up
             </Link>
             <span className="mx-2 text-muted-foreground">•</span>
-            <span className="text-muted-foreground cursor-not-allowed">Forgot password?</span>
+            <Link to="/forgot-password" className="text-primary hover:underline">
+              Forgot password?
+            </Link>
           </div>
           
           {/* TESTING ONLY: Remove before production */}

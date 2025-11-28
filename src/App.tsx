@@ -50,6 +50,9 @@ import AdminAuditLog from "./pages/admin/AuditLog";
 import AdminAnnouncements from "./pages/admin/Announcements";
 import AdminAreas from "./pages/admin/Areas";
 import AdminSupportRequests from "./pages/admin/SupportRequests";
+import AdminDeletionRequests from "./pages/admin/DeletionRequests";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -63,6 +66,8 @@ const App = () => (
         <Routes>
           <Route path="/" element={<Navigate to="/login" replace />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/signup/student" element={<StudentSignup />} />
             {/* TESTING ONLY: Remove /signup/admin route before production */}
             <Route path="/signup/admin" element={<AdminSignup />} />
@@ -113,6 +118,7 @@ const App = () => (
           <Route path="/admin/settings" element={<ProtectedRoute allowedRoles={["admin"]}><AdminSettings /></ProtectedRoute>} />
           <Route path="/admin/areas" element={<ProtectedRoute allowedRoles={["admin"]}><AdminAreas /></ProtectedRoute>} />
           <Route path="/admin/support" element={<ProtectedRoute allowedRoles={["admin"]}><AdminSupportRequests /></ProtectedRoute>} />
+          <Route path="/admin/deletion-requests" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDeletionRequests /></ProtectedRoute>} />
           <Route path="/admin/audit-log" element={<ProtectedRoute allowedRoles={["admin"]}><AdminAuditLog /></ProtectedRoute>} />
           <Route path="/admin/announcements" element={<ProtectedRoute allowedRoles={["admin"]}><AdminAnnouncements /></ProtectedRoute>} />
           

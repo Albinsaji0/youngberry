@@ -100,10 +100,11 @@ export default function BusinessDashboard() {
         setFilteredDeals(dealsWithCounts);
       }
     } catch (error: any) {
+      console.error("Error loading deals:", error);
       toast({
         variant: "destructive",
         title: "Error loading deals",
-        description: error.message,
+        description: error.message || "Please try again"
       });
     }
   };
@@ -125,10 +126,11 @@ export default function BusinessDashboard() {
 
       await loadDeals();
     } catch (error: any) {
+      console.error("Error updating deal:", error);
       toast({
         variant: "destructive",
         title: "Error updating deal",
-        description: error.message,
+        description: error.message || "Please try again"
       });
     }
   };
@@ -147,10 +149,11 @@ export default function BusinessDashboard() {
 
       await loadDeals();
     } catch (error: any) {
+      console.error("Error deleting deal:", error);
       toast({
         variant: "destructive",
         title: "Error deleting deal",
-        description: error.message,
+        description: error.message || "Please try again"
       });
     }
   };
