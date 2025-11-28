@@ -6,7 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Eye, Edit } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Eye, Edit, Ban, CheckCircle, ShieldCheck } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 interface Business {
@@ -15,6 +17,9 @@ interface Business {
   owner_user_id: string;
   postcode_area: string | null;
   city: string | null;
+  category: string | null;
+  is_suspended: boolean;
+  is_verified: boolean;
   owner_email?: string;
   active_deals_count?: number;
 }
@@ -23,20 +28,42 @@ export default function AdminBusinesses() {
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [filteredBusinesses, setFilteredBusinesses] = useState<Business[]>([]);
   const [selectedArea, setSelectedArea] = useState<string>("all");
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [selectedStatus, setSelectedStatus] = useState<string>("all");
+  const [selectedBusiness, setSelectedBusiness] = useState<Business | null>(null);
+  const [showActionDialog, setShowActionDialog] = useState(false);
+  const [actionType, setActionType] = useState<"suspend" | "verify" | null>(null);
   const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
 
   useEffect(() => {
     loadBusinesses();
   }, []);
 
   useEffect(() => {
-    // Filter businesses when area selection changes
-    if (selectedArea === "all") {
-      setFilteredBusinesses(businesses);
-    } else {
-      setFilteredBusinesses(businesses.filter(b => b.postcode_area === selectedArea));
+    // Filter businesses when selections change
+    let filtered = [...businesses];
+    
+    if (selectedArea !== "all") {
+      filtered = filtered.filter(b => b.postcode_area === selectedArea);
     }
-  }, [selectedArea, businesses]);
+    
+    if (selectedCategory !== "all") {
+      filtered = filtered.filter(b => b.category === selectedCategory);
+    }
+    
+    if (selectedStatus !== "all") {
+      if (selectedStatus === "suspended") {
+        filtered = filtered.filter(b => b.is_suspended);
+      } else if (selectedStatus === "active") {
+        filtered = filtered.filter(b => !b.is_suspended);
+      } else if (selectedStatus === "verified") {
+        filtered = filtered.filter(b => b.is_verified);
+      }
+    }
+    
+    setFilteredBusinesses(filtered);
+  }, [selectedArea, selectedCategory, selectedStatus, businesses]);
 
   const loadBusinesses = async () => {
     try {
@@ -84,14 +111,114 @@ export default function AdminBusinesses() {
     }
   };
 
-  // Get unique areas for filtering
+  // Get unique values for filtering
   const uniqueAreas = Array.from(new Set(businesses.map(b => b.postcode_area).filter(Boolean))).sort();
+  const uniqueCategories = Array.from(new Set(businesses.map(b => b.category).filter(Boolean))).sort();
+
+  const handleToggleSuspend = async () => {
+    if (!selectedBusiness) return;
+
+    const newSuspendedState = !selectedBusiness.is_suspended;
+
+    try {
+      const { error } = await supabase
+        .from("business")
+        .update({
+          is_suspended: newSuspendedState,
+          suspended_at: newSuspendedState ? new Date().toISOString() : null
+        })
+        .eq("id", selectedBusiness.id);
+
+      if (error) throw error;
+
+      // Log audit
+      await supabase.from("audit_log").insert({
+        admin_user_id: (await supabase.auth.getUser()).data.user?.id,
+        action_type: newSuspendedState ? "suspend_business" : "unsuspend_business",
+        entity_type: "business",
+        entity_id: selectedBusiness.id,
+        metadata: { name: selectedBusiness.name }
+      });
+
+      toast({
+        title: newSuspendedState ? "Business suspended" : "Business unsuspended",
+        description: `${selectedBusiness.name} has been ${newSuspendedState ? 'suspended' : 'unsuspended'}`
+      });
+
+      setShowActionDialog(false);
+      setSelectedBusiness(null);
+      loadBusinesses();
+    } catch (error) {
+      console.error("Error updating business:", error);
+      toast({
+        title: "Error updating business",
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handleToggleVerify = async () => {
+    if (!selectedBusiness) return;
+
+    const newVerifiedState = !selectedBusiness.is_verified;
+
+    try {
+      const { error } = await supabase
+        .from("business")
+        .update({ is_verified: newVerifiedState })
+        .eq("id", selectedBusiness.id);
+
+      if (error) throw error;
+
+      // Log audit
+      await supabase.from("audit_log").insert({
+        admin_user_id: (await supabase.auth.getUser()).data.user?.id,
+        action_type: newVerifiedState ? "verify_business" : "unverify_business",
+        entity_type: "business",
+        entity_id: selectedBusiness.id,
+        metadata: { name: selectedBusiness.name }
+      });
+
+      toast({
+        title: newVerifiedState ? "Business verified" : "Verification removed",
+        description: `${selectedBusiness.name} is now ${newVerifiedState ? 'verified' : 'unverified'}`
+      });
+
+      setShowActionDialog(false);
+      setSelectedBusiness(null);
+      loadBusinesses();
+    } catch (error) {
+      console.error("Error updating business:", error);
+      toast({
+        title: "Error updating business",
+        variant: "destructive"
+      });
+    }
+  };
 
   const getBusinessStatus = (business: Business) => {
-    if (!business.active_deals_count || business.active_deals_count === 0) {
-      return <Badge variant="secondary">No deals</Badge>;
+    const badges = [];
+    
+    if (business.is_suspended) {
+      badges.push(<Badge key="suspended" variant="destructive">Suspended</Badge>);
     }
-    return <Badge variant="default">Active</Badge>;
+    
+    if (business.is_verified) {
+      badges.push(<Badge key="verified" variant="default" className="flex items-center gap-1">
+        <ShieldCheck className="h-3 w-3" />
+        Verified
+      </Badge>);
+    }
+    
+    if (!business.active_deals_count || business.active_deals_count === 0) {
+      badges.push(<Badge key="nodeals" variant="secondary">No deals</Badge>);
+    }
+    
+    if (badges.length === 0) {
+      badges.push(<Badge key="active" variant="outline">Active</Badge>);
+    }
+    
+    return <div className="flex gap-1 flex-wrap">{badges}</div>;
   };
 
   return (
@@ -104,13 +231,15 @@ export default function AdminBusinesses() {
           </Button>
         </div>
 
-        <Card>
+        <Card className="mb-6">
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>All Businesses</CardTitle>
+            <CardTitle>Filters</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {uniqueAreas.length > 0 && (
                 <Select value={selectedArea} onValueChange={setSelectedArea}>
-                  <SelectTrigger className="w-[200px]">
+                  <SelectTrigger>
                     <SelectValue placeholder="Filter by area" />
                   </SelectTrigger>
                   <SelectContent>
@@ -123,7 +252,39 @@ export default function AdminBusinesses() {
                   </SelectContent>
                 </Select>
               )}
+              {uniqueCategories.length > 0 && (
+                <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Filter by category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Categories</SelectItem>
+                    {uniqueCategories.map((category) => (
+                      <SelectItem key={category} value={category!}>
+                        {category}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              <Select value={selectedStatus} onValueChange={setSelectedStatus}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Filter by status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="suspended">Suspended</SelectItem>
+                  <SelectItem value="verified">Verified</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>All Businesses ({filteredBusinesses.length})</CardTitle>
           </CardHeader>
           <CardContent>
             {loading ? (
@@ -163,7 +324,7 @@ export default function AdminBusinesses() {
                           >
                             <Link to={`/admin/businesses/${business.id}/deals`}>
                               <Eye className="h-4 w-4 mr-1" />
-                              View Deals
+                              Deals
                             </Link>
                           </Button>
                           <Button
@@ -176,6 +337,32 @@ export default function AdminBusinesses() {
                               Edit
                             </Link>
                           </Button>
+                          <Button
+                            variant={business.is_suspended ? "default" : "destructive"}
+                            size="sm"
+                            onClick={() => {
+                              setSelectedBusiness(business);
+                              setActionType("suspend");
+                              setShowActionDialog(true);
+                            }}
+                          >
+                            {business.is_suspended ? (
+                              <><CheckCircle className="h-4 w-4" /></>
+                            ) : (
+                              <><Ban className="h-4 w-4" /></>
+                            )}
+                          </Button>
+                          <Button
+                            variant={business.is_verified ? "secondary" : "default"}
+                            size="sm"
+                            onClick={() => {
+                              setSelectedBusiness(business);
+                              setActionType("verify");
+                              setShowActionDialog(true);
+                            }}
+                          >
+                            <ShieldCheck className="h-4 w-4" />
+                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -185,6 +372,36 @@ export default function AdminBusinesses() {
             )}
           </CardContent>
         </Card>
+
+        {/* Action Dialog */}
+        <AlertDialog open={showActionDialog} onOpenChange={setShowActionDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {actionType === "suspend" 
+                  ? (selectedBusiness?.is_suspended ? "Unsuspend Business" : "Suspend Business")
+                  : (selectedBusiness?.is_verified ? "Remove Verification" : "Verify Business")
+                }
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {actionType === "suspend" 
+                  ? (selectedBusiness?.is_suspended 
+                      ? `Are you sure you want to unsuspend ${selectedBusiness?.name}?`
+                      : `Are you sure you want to suspend ${selectedBusiness?.name}? Their deals will not be visible to students.`)
+                  : (selectedBusiness?.is_verified
+                      ? `Are you sure you want to remove verification from ${selectedBusiness?.name}?`
+                      : `Are you sure you want to verify ${selectedBusiness?.name}? This will show a verified badge to students.`)
+                }
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={actionType === "suspend" ? handleToggleSuspend : handleToggleVerify}>
+                Confirm
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </div>
   );
