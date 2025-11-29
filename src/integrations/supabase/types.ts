@@ -654,6 +654,7 @@ export type Database = {
           business_id: string
           created_at: string
           id: string
+          last_reward_redeemed_at: string | null
           last_stamp_at: string | null
           rewards_redeemed: number
           stamps_count: number
@@ -663,6 +664,7 @@ export type Database = {
           business_id: string
           created_at?: string
           id?: string
+          last_reward_redeemed_at?: string | null
           last_stamp_at?: string | null
           rewards_redeemed?: number
           stamps_count?: number
@@ -672,6 +674,7 @@ export type Database = {
           business_id?: string
           created_at?: string
           id?: string
+          last_reward_redeemed_at?: string | null
           last_stamp_at?: string | null
           rewards_redeemed?: number
           stamps_count?: number
@@ -1077,6 +1080,25 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      redeem_loyalty_reward: {
+        Args: { p_business_id: string }
+        Returns: {
+          business_id: string
+          created_at: string
+          id: string
+          last_reward_redeemed_at: string | null
+          last_stamp_at: string | null
+          rewards_redeemed: number
+          stamps_count: number
+          student_user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "loyalty_progress"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
     }
     Enums: {

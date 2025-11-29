@@ -4,7 +4,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { Ticket, MapPin, Award } from "lucide-react";
+import { Ticket, MapPin, Award, Gift } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface LoyaltyCard {
   business_id: string;
@@ -21,6 +31,9 @@ export default function CustomerHome() {
   const [availableBusinesses, setAvailableBusinesses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<any>(null);
+  const [rewardDialogOpen, setRewardDialogOpen] = useState(false);
+  const [selectedCard, setSelectedCard] = useState<LoyaltyCard | null>(null);
+  const [redeeming, setRedeeming] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -138,6 +151,43 @@ export default function CustomerHome() {
     }
   };
 
+  const handleCollectReward = (card: LoyaltyCard) => {
+    setSelectedCard(card);
+    setRewardDialogOpen(true);
+  };
+
+  const confirmCollectReward = async () => {
+    if (!selectedCard || !user) return;
+
+    setRedeeming(true);
+    try {
+      const { data, error } = await supabase.rpc("redeem_loyalty_reward", {
+        p_business_id: selectedCard.business_id,
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Reward collected!",
+        description: "Show this screen to staff to claim your reward.",
+      });
+
+      // Refresh data to show updated stamps
+      await loadData();
+      setRewardDialogOpen(false);
+      setSelectedCard(null);
+    } catch (error: any) {
+      console.error("Error collecting reward:", error);
+      toast({
+        variant: "destructive",
+        title: "Error collecting reward",
+        description: error.message || "Failed to collect reward. Please try again.",
+      });
+    } finally {
+      setRedeeming(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -203,6 +253,22 @@ export default function CustomerHome() {
                       className="h-2"
                     />
                   </div>
+
+                  {card.stamps_count < card.stamps_required && (
+                    <p className="text-sm text-muted-foreground">
+                      You need {card.stamps_required - card.stamps_count} more stamp{card.stamps_required - card.stamps_count !== 1 ? 's' : ''} to get your reward.
+                    </p>
+                  )}
+
+                  {card.stamps_count >= card.stamps_required && (
+                    <Button
+                      className="w-full"
+                      onClick={() => handleCollectReward(card)}
+                    >
+                      <Gift className="h-4 w-4 mr-2" />
+                      Collect your reward
+                    </Button>
+                  )}
                   
                   <Button
                     variant="outline"
@@ -249,6 +315,38 @@ export default function CustomerHome() {
           </div>
         )}
       </div>
+
+      {/* Reward Collection Confirmation Dialog */}
+      <AlertDialog open={rewardDialogOpen} onOpenChange={setRewardDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Collect your reward at {selectedCard?.business_name}?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="space-y-2">
+              <p>
+                You have <strong>{selectedCard?.stamps_count} / {selectedCard?.stamps_required}</strong> stamps.
+              </p>
+              {selectedCard?.reward_description && (
+                <p className="flex items-center gap-2">
+                  <Award className="h-4 w-4" />
+                  <strong>Reward:</strong> {selectedCard.reward_description}
+                </p>
+              )}
+              <p className="text-sm">
+                Once you collect this reward, your stamp count will be reduced by {selectedCard?.stamps_required}. 
+                Show this screen to staff to claim it.
+              </p>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={redeeming}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmCollectReward} disabled={redeeming}>
+              {redeeming ? "Collecting..." : "Confirm and collect"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
