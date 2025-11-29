@@ -50,6 +50,9 @@ interface Deal {
     is_verified: boolean;
     main_image_url: string | null;
     gallery_image_urls: string[] | null;
+    loyalty_enabled: boolean;
+    loyalty_stamps_required: number;
+    loyalty_reward_description: string | null;
   };
 }
 
@@ -87,6 +90,11 @@ export default function DealDetail() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [loadingMenu, setLoadingMenu] = useState(false);
+  const [loyaltyEnabled, setLoyaltyEnabled] = useState(false);
+  const [loyaltyStampsRequired, setLoyaltyStampsRequired] = useState(10);
+  const [loyaltyRewardDescription, setLoyaltyRewardDescription] = useState<string | null>(null);
+  const [loyaltyProgress, setLoyaltyProgress] = useState(0);
+  const [loadingLoyalty, setLoadingLoyalty] = useState(false);
   
   // ALL HOOKS MUST BE CALLED BEFORE ANY CONDITIONAL RETURNS
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
@@ -109,6 +117,12 @@ export default function DealDetail() {
     }
   }, [id]);
 
+  useEffect(() => {
+    if (deal?.business.id) {
+      loadLoyalty();
+    }
+  }, [deal?.business.id]);
+
   const fetchDeal = async () => {
     try {
       const { data, error } = await supabase
@@ -127,7 +141,10 @@ export default function DealDetail() {
             longitude,
             is_verified,
             main_image_url,
-            gallery_image_urls
+            gallery_image_urls,
+            loyalty_enabled,
+            loyalty_stamps_required,
+            loyalty_reward_description
           )
         `)
         .eq("id", id)
@@ -184,6 +201,38 @@ export default function DealDetail() {
       console.error("Error loading menu:", error);
     } finally {
       setLoadingMenu(false);
+    }
+  };
+
+  const loadLoyalty = async () => {
+    if (!deal?.business.id) return;
+    
+    setLoadingLoyalty(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      // Use data from the already-loaded business
+      setLoyaltyEnabled(deal.business.loyalty_enabled);
+      setLoyaltyStampsRequired(deal.business.loyalty_stamps_required);
+      setLoyaltyRewardDescription(deal.business.loyalty_reward_description);
+
+      if (deal.business.loyalty_enabled) {
+        // Get user's progress
+        const { data: progressData, error: progressError } = await supabase
+          .from("loyalty_progress")
+          .select("stamps_count")
+          .eq("business_id", deal.business.id)
+          .eq("student_user_id", user.id)
+          .maybeSingle();
+
+        if (progressError && progressError.code !== 'PGRST116') throw progressError;
+        setLoyaltyProgress(progressData?.stamps_count || 0);
+      }
+    } catch (error) {
+      console.error("Error loading loyalty:", error);
+    } finally {
+      setLoadingLoyalty(false);
     }
   };
 
@@ -838,6 +887,65 @@ export default function DealDetail() {
             </Collapsible>
           </Card>
         ) : null}
+
+        {/* Loyalty Progress Card */}
+        {loyaltyEnabled && !loadingLoyalty && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Ticket className="h-5 w-5" />
+                Loyalty with {deal.business.name}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Stamps collected</p>
+                  <p className="text-3xl font-bold">
+                    {loyaltyProgress} / {loyaltyStampsRequired}
+                  </p>
+                </div>
+                {loyaltyStampsRequired <= 12 && (
+                  <div className="flex gap-1 flex-wrap">
+                    {Array.from({ length: loyaltyStampsRequired }).map((_, i) => (
+                      <div
+                        key={i}
+                        className={`w-8 h-8 rounded-full border-2 flex items-center justify-center ${
+                          i < loyaltyProgress
+                            ? 'bg-primary border-primary text-primary-foreground'
+                            : 'border-muted-foreground/20'
+                        }`}
+                      >
+                        {i < loyaltyProgress && (
+                          <Check className="h-4 w-4" />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {loyaltyStampsRequired > 12 && (
+                  <div className="w-full bg-muted rounded-full h-3 overflow-hidden">
+                    <div 
+                      className="bg-primary h-full transition-all duration-300"
+                      style={{ width: `${Math.min(100, (loyaltyProgress / loyaltyStampsRequired) * 100)}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+              {loyaltyRewardDescription && (
+                <div className="pt-3 border-t">
+                  <p className="text-sm font-medium mb-1">Reward:</p>
+                  <p className="text-sm text-muted-foreground">{loyaltyRewardDescription}</p>
+                </div>
+              )}
+              <div className="pt-3 border-t">
+                <p className="text-xs text-muted-foreground">
+                  Collect stamps by redeeming offers at this business
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Fine Print / Terms */}
         {deal.exclusions_text && (

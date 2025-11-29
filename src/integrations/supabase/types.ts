@@ -160,6 +160,10 @@ export type Database = {
           latitude: number | null
           logo_url: string | null
           longitude: number | null
+          loyalty_enabled: boolean
+          loyalty_max_stamps_per_day: number | null
+          loyalty_reward_description: string | null
+          loyalty_stamps_required: number
           main_image_url: string | null
           name: string
           opening_hours: Json | null
@@ -192,6 +196,10 @@ export type Database = {
           latitude?: number | null
           logo_url?: string | null
           longitude?: number | null
+          loyalty_enabled?: boolean
+          loyalty_max_stamps_per_day?: number | null
+          loyalty_reward_description?: string | null
+          loyalty_stamps_required?: number
           main_image_url?: string | null
           name: string
           opening_hours?: Json | null
@@ -224,6 +232,10 @@ export type Database = {
           latitude?: number | null
           logo_url?: string | null
           longitude?: number | null
+          loyalty_enabled?: boolean
+          loyalty_max_stamps_per_day?: number | null
+          loyalty_reward_description?: string | null
+          loyalty_stamps_required?: number
           main_image_url?: string | null
           name?: string
           opening_hours?: Json | null
@@ -636,6 +648,44 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: []
+      }
+      loyalty_progress: {
+        Row: {
+          business_id: string
+          created_at: string
+          id: string
+          last_stamp_at: string | null
+          rewards_redeemed: number
+          stamps_count: number
+          student_user_id: string
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          id?: string
+          last_stamp_at?: string | null
+          rewards_redeemed?: number
+          stamps_count?: number
+          student_user_id: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          id?: string
+          last_stamp_at?: string | null
+          rewards_redeemed?: number
+          stamps_count?: number
+          student_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "loyalty_progress_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "business"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       menu_item: {
         Row: {
