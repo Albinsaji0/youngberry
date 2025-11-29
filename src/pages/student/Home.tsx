@@ -356,158 +356,137 @@ export default function StudentHome() {
 
   return (
     <div className="min-h-screen bg-background pb-20">
-      <div className="max-w-5xl mx-auto px-4 py-6">
-        {/* Header with notifications */}
-        <div className="flex items-center justify-between mb-4">
-          <h1 className="text-2xl font-bold">Discover Deals</h1>
-          <NotificationBell onClick={() => setNotificationDrawerOpen(true)} />
+      {/* Header Bar */}
+      <header className="sticky top-0 z-50 bg-background border-b">
+        <div className="max-w-5xl mx-auto px-4 py-3">
+          <div className="flex items-center justify-between gap-4">
+            {/* Left - minimal for now */}
+            <div className="w-8" />
+            
+            {/* Center - Youngberry title */}
+            <h1 className="text-xl font-bold text-foreground">Youngberry</h1>
+            
+            {/* Right - Search + Icons */}
+            <div className="flex items-center gap-2">
+              <div className="relative hidden sm:block w-48">
+                <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  type="search"
+                  placeholder="Search..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-8 h-9 text-sm"
+                />
+              </div>
+              <NotificationBell onClick={() => setNotificationDrawerOpen(true)} />
+            </div>
+          </div>
+        </div>
+        
+        {/* Categories Strip - Full Width */}
+        <div className="border-t bg-background">
+          <div className="max-w-5xl mx-auto px-4 py-2">
+            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+              <Button
+                variant={!selectedCategory ? "default" : "outline"}
+                size="sm"
+                onClick={() => setSelectedCategory(null)}
+                className="whitespace-nowrap flex-shrink-0 h-8"
+              >
+                All
+              </Button>
+              {["Food", "Coffee", "Hair & Beauty", "Entertainment", "Groceries", "Tech"].map((cat) => (
+                <Button
+                  key={cat}
+                  variant={selectedCategory === cat ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setSelectedCategory(cat)}
+                  className="whitespace-nowrap flex-shrink-0 h-8"
+                >
+                  {cat}
+                </Button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <NotificationDrawer 
+        open={notificationDrawerOpen} 
+        onOpenChange={setNotificationDrawerOpen}
+      />
+
+      {/* Main Content */}
+      <div className="max-w-5xl mx-auto px-4 py-4">
+        {/* Mobile Search (visible on small screens only) */}
+        <div className="sm:hidden mb-4">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              type="search"
+              placeholder="Search businesses or deals..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10"
+            />
+          </div>
         </div>
 
-        <NotificationDrawer 
-          open={notificationDrawerOpen} 
-          onOpenChange={setNotificationDrawerOpen}
-        />
-
-        {/* Savings Banner */}
-        {totalSavings > 0 ? (
-          <Card className="mb-4 bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20">
-            <CardContent className="py-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="bg-primary/10 p-2 rounded-full">
-                    <PoundSterling className="h-5 w-5 text-primary" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">You've saved this month</p>
-                    <p className="text-2xl font-bold text-primary">£{totalSavings.toFixed(2)}</p>
-                  </div>
-                </div>
-                <div className="text-3xl">🎉</div>
-              </div>
-            </CardContent>
-          </Card>
-        ) : (
-          <Card className="mb-4 bg-gradient-to-br from-muted/50 to-background border-muted">
-            <CardContent className="py-4">
-              <div className="text-center">
-                <p className="text-sm text-muted-foreground">You haven't used a deal yet. Try one today to start saving!</p>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Search Bar */}
-        <Card className="mb-4">
-          <CardContent className="pt-6">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                type="search"
-                placeholder="Search deals, businesses..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Location selector */}
-        <Card className="mb-4">
-          <CardHeader className="pb-4">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <MapPin className="h-5 w-5" />
-              Location & Filters
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="flex-1">
-                <Select value={selectedArea || "all"} onValueChange={(val) => setSelectedArea(val === "all" ? null : val)}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select your area..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All areas</SelectItem>
-                    {areas.map((area) => (
-                      <SelectItem key={area} value={area}>
-                        {area}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button
-                variant="outline"
-                onClick={handleUseLocation}
-                disabled={loading}
-              >
-                <Navigation className="h-4 w-4 mr-2" />
-                Use my location
-              </Button>
-            </div>
-
-            {studentLocation && (
-              <div className="flex items-center gap-3">
-                <Label htmlFor="radius" className="text-sm">Distance:</Label>
-                <Select
-                  value={radiusKm?.toString() || "any"}
-                  onValueChange={(val) => {
-                    setRadiusKm(val === "any" ? null : parseFloat(val));
-                    fetchDeals();
-                  }}
-                >
-                  <SelectTrigger className="w-[180px]">
-                    <SelectValue placeholder="Any distance" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="any">Any distance</SelectItem>
-                    <SelectItem value="0.5">Within 500m</SelectItem>
-                    <SelectItem value="1">Within 1km</SelectItem>
-                    <SelectItem value="2">Within 2km</SelectItem>
-                    <SelectItem value="5">Within 5km</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+        {/* Use My Location Chip + Filters */}
+        <div className="flex items-center justify-between mb-4 gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleUseLocation}
+            disabled={loading}
+            className="flex-shrink-0"
+          >
+            <Navigation className="h-3.5 w-3.5 mr-1.5" />
+            Use my location
+          </Button>
+          
+          <div className="flex items-center gap-2">
+            {studentLocation && radiusKm !== null && (
+              <Badge variant="secondary" className="text-xs">
+                Within {radiusKm}km
+              </Badge>
             )}
-
-            <div className="flex items-center space-x-2 pt-2 border-t">
+            <div className="flex items-center gap-1.5">
               <Switch
                 id="valid-now"
                 checked={validNowOnly}
                 onCheckedChange={setValidNowOnly}
               />
-              <Label htmlFor="valid-now" className="cursor-pointer">
-                Valid right now
+              <Label htmlFor="valid-now" className="text-xs cursor-pointer whitespace-nowrap">
+                Valid now
               </Label>
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Category chips */}
-        <div className="mb-6">
-          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-            <Button
-              variant={!selectedCategory ? "default" : "outline"}
-              size="sm"
-              onClick={() => setSelectedCategory(null)}
-              className="whitespace-nowrap"
-            >
-              All
-            </Button>
-            {["Food", "Coffee", "Hair & Beauty", "Entertainment", "Groceries", "Tech"].map((cat) => (
-              <Button
-                key={cat}
-                variant={selectedCategory === cat ? "default" : "outline"}
-                size="sm"
-                onClick={() => setSelectedCategory(cat)}
-                className="whitespace-nowrap"
-              >
-                {cat}
-              </Button>
-            ))}
           </div>
         </div>
+
+        {/* Radius selector (appears when location is enabled) */}
+        {studentLocation && (
+          <div className="mb-4">
+            <Select
+              value={radiusKm?.toString() || "any"}
+              onValueChange={(val) => {
+                setRadiusKm(val === "any" ? null : parseFloat(val));
+                fetchDeals();
+              }}
+            >
+              <SelectTrigger className="w-full sm:w-[200px]">
+                <SelectValue placeholder="Any distance" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="any">Any distance</SelectItem>
+                <SelectItem value="0.5">Within 500m</SelectItem>
+                <SelectItem value="1">Within 1km</SelectItem>
+                <SelectItem value="2">Within 2km</SelectItem>
+                <SelectItem value="5">Within 5km</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
 
         {/* Boosted Deals */}
         {loading ? (
