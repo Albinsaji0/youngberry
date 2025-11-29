@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
-import { Package, BarChart3, QrCode, Settings, Zap, Loader2, LogOut, Calculator, HelpCircle, Receipt } from "lucide-react";
+import { Package, BarChart3, QrCode, Settings, Zap, Loader2, LogOut, Calculator, HelpCircle, Receipt, UtensilsCrossed } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Business {
@@ -83,6 +83,7 @@ export function BusinessLayout() {
   const navItems = useMemo(() => {
     return [
       { label: "Deals", path: "/business/dashboard", icon: Package },
+      { label: "Menu", path: "/business/menu", icon: UtensilsCrossed },
       { label: "Boosts", path: "/business/boosts", icon: Zap },
       { label: "Insights", path: "/business/insights", icon: BarChart3 },
       { label: "Redemptions", path: "/business/redemptions", icon: Receipt },

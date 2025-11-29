@@ -55,10 +55,13 @@ interface Deal {
 
 interface MenuItem {
   id: string;
+  business_id: string;
   section_name: string;
   name: string;
   description: string | null;
   price: number;
+  tags: string[] | null;
+  position: number | null;
   is_available: boolean;
 }
 
@@ -172,7 +175,8 @@ export default function DealDetail() {
         .eq("business_id", deal.business.id)
         .eq("is_available", true)
         .order("section_name", { ascending: true })
-        .order("name", { ascending: true });
+        .order("position", { ascending: true, nullsFirst: false })
+        .order("created_at", { ascending: true });
 
       if (error) throw error;
       setMenuItems(data || []);
@@ -801,16 +805,27 @@ export default function DealDetail() {
                       {Object.entries(groupedMenuItems).map(([section, items]) => (
                         <div key={section}>
                           <h3 className="font-semibold text-lg mb-3 border-b pb-2">{section}</h3>
-                          <div className="space-y-2">
+                          <div className="space-y-4">
                             {items.map((item) => (
-                              <div key={item.id} className="flex justify-between items-start">
-                                <div className="flex-1">
-                                  <p className="font-medium">{item.name}</p>
+                              <div key={item.id} className="flex justify-between items-start gap-4">
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-start gap-2 flex-wrap">
+                                    <p className="font-medium">{item.name}</p>
+                                    {item.tags && item.tags.length > 0 && (
+                                      <div className="flex flex-wrap gap-1">
+                                        {item.tags.map((tag, i) => (
+                                          <Badge key={i} variant="secondary" className="text-xs uppercase">
+                                            {tag}
+                                          </Badge>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
                                   {item.description && (
-                                    <p className="text-sm text-muted-foreground">{item.description}</p>
+                                    <p className="text-sm text-muted-foreground mt-1">{item.description}</p>
                                   )}
                                 </div>
-                                <p className="font-semibold ml-4">£{item.price.toFixed(2)}</p>
+                                <p className="font-semibold whitespace-nowrap">£{item.price.toFixed(2)}</p>
                               </div>
                             ))}
                           </div>
