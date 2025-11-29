@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export type UserRole = "student" | "business" | "admin";
+export type UserRole = "student" | "business" | "admin" | "customer";
 
 export async function getUserRole(userId: string): Promise<UserRole | null> {
   const { data, error } = await supabase
@@ -21,6 +21,8 @@ export function getRoleRedirectPath(role: UserRole): string {
       return "/business/dashboard";
     case "admin":
       return "/admin/dashboard";
+    case "customer":
+      return "/customer/home";
     default:
       return "/login";
   }

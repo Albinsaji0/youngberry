@@ -121,6 +121,15 @@ export default function Login() {
             </Link>
           </div>
           
+          <div className="mt-4 pt-4 border-t border-border text-center">
+            <p className="text-sm text-muted-foreground mb-2">Not a student?</p>
+            <Link to="/signup/customer">
+              <Button variant="outline" size="sm" className="w-full">
+                Continue as customer
+              </Button>
+            </Link>
+          </div>
+          
           {/* TESTING ONLY: Remove before production */}
           <div className="mt-6 pt-4 border-t border-border">
             <p className="text-xs text-muted-foreground text-center mb-2">Admin testing</p>

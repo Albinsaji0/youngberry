@@ -7,6 +7,8 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 import Login from "./pages/Login";
 import StudentSignup from "./pages/StudentSignup";
 import AdminSignup from "./pages/AdminSignup";
+import CustomerSignup from "./pages/CustomerSignup";
+import CustomerHome from "./pages/customer/Home";
 import StudentHome from "./pages/student/Home";
 import StudentCategories from "./pages/student/Categories";
 import CategoryDeals from "./pages/student/CategoryDeals";
@@ -70,6 +72,7 @@ const App = () => (
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/signup/student" element={<StudentSignup />} />
+            <Route path="/signup/customer" element={<CustomerSignup />} />
             {/* TESTING ONLY: Remove /signup/admin route before production */}
             <Route path="/signup/admin" element={<AdminSignup />} />
           
@@ -86,6 +89,9 @@ const App = () => (
           <Route path="/student/order" element={<ProtectedRoute allowedRoles={["student"]}><StudentOrderMenu /></ProtectedRoute>} />
           <Route path="/student/orders" element={<ProtectedRoute allowedRoles={["student"]}><StudentOrders /></ProtectedRoute>} />
           <Route path="/student/orders/:id" element={<ProtectedRoute allowedRoles={["student"]}><StudentOrderDetail /></ProtectedRoute>} />
+          
+          {/* Customer routes */}
+          <Route path="/customer/home" element={<ProtectedRoute allowedRoles={["customer"]}><CustomerHome /></ProtectedRoute>} />
           
           {/* Legal pages */}
           <Route path="/legal/terms" element={<TermsPage />} />
