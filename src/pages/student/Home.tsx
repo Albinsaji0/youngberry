@@ -357,7 +357,7 @@ export default function StudentHome() {
   return (
     <div className="min-h-screen bg-background pb-20">
       {/* Header Bar */}
-      <header className="sticky top-0 z-50 bg-background border-b">
+      <header className="sticky top-0 z-50 bg-blue-50/50 border-b border-blue-100/50">
         <div className="max-w-5xl mx-auto px-4 py-3">
           <div className="flex items-center justify-between gap-4">
             {/* Left - minimal for now */}
@@ -375,7 +375,7 @@ export default function StudentHome() {
                   placeholder="Search..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 h-9 text-sm"
+                  className="pl-8 h-9 text-sm bg-white"
                 />
               </div>
               <NotificationBell onClick={() => setNotificationDrawerOpen(true)} />
@@ -384,49 +384,57 @@ export default function StudentHome() {
         </div>
         
         {/* Categories Strip - Full Width */}
-        <div className="border-t bg-background">
+        <div className="border-t border-blue-100/50 bg-blue-50/30">
           <div className="max-w-5xl mx-auto px-4 py-2">
             <div className="hidden sm:grid sm:grid-cols-7 gap-2">
-              <Button
-                variant={!selectedCategory ? "default" : "outline"}
-                size="sm"
+              <button
                 onClick={() => setSelectedCategory(null)}
-                className="h-8"
+                className={`h-8 rounded-full px-3 text-sm font-medium transition-colors ${
+                  !selectedCategory
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                }`}
               >
                 All
-              </Button>
+              </button>
               {["Food", "Coffee", "Hair & Beauty", "Entertainment", "Groceries", "Tech"].map((cat) => (
-                <Button
+                <button
                   key={cat}
-                  variant={selectedCategory === cat ? "default" : "outline"}
-                  size="sm"
                   onClick={() => setSelectedCategory(cat)}
-                  className="h-8"
+                  className={`h-8 rounded-full px-3 text-sm font-medium transition-colors ${
+                    selectedCategory === cat
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                  }`}
                 >
                   {cat}
-                </Button>
+                </button>
               ))}
             </div>
             {/* Mobile: horizontal scroll */}
             <div className="flex sm:hidden gap-2 overflow-x-auto pb-1 scrollbar-hide">
-              <Button
-                variant={!selectedCategory ? "default" : "outline"}
-                size="sm"
+              <button
                 onClick={() => setSelectedCategory(null)}
-                className="whitespace-nowrap flex-shrink-0 h-8"
+                className={`h-8 rounded-full px-3 text-sm font-medium whitespace-nowrap flex-shrink-0 transition-colors ${
+                  !selectedCategory
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                }`}
               >
                 All
-              </Button>
+              </button>
               {["Food", "Coffee", "Hair & Beauty", "Entertainment", "Groceries", "Tech"].map((cat) => (
-                <Button
+                <button
                   key={cat}
-                  variant={selectedCategory === cat ? "default" : "outline"}
-                  size="sm"
                   onClick={() => setSelectedCategory(cat)}
-                  className="whitespace-nowrap flex-shrink-0 h-8"
+                  className={`h-8 rounded-full px-3 text-sm font-medium whitespace-nowrap flex-shrink-0 transition-colors ${
+                    selectedCategory === cat
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                  }`}
                 >
                   {cat}
-                </Button>
+                </button>
               ))}
             </div>
           </div>
