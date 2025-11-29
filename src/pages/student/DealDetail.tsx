@@ -22,7 +22,6 @@ import { Label } from "@/components/ui/label";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check, Heart, Clock, ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Flag, UtensilsCrossed, ChevronDown, ExternalLink, Truck, Package, Gift } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import useEmblaCarousel from "embla-carousel-react";
 
 interface Deal {
   id: string;
@@ -107,9 +106,6 @@ export default function DealDetail() {
   const [loadingLoyalty, setLoadingLoyalty] = useState(false);
   const [rewardDialogOpen, setRewardDialogOpen] = useState(false);
   const [collectingReward, setCollectingReward] = useState(false);
-  
-  // ALL HOOKS MUST BE CALLED BEFORE ANY CONDITIONAL RETURNS
-  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
 
   useEffect(() => {
     fetchDeal();
