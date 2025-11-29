@@ -6,11 +6,21 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check, Heart, Clock, ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Flag, UtensilsCrossed, ChevronDown, ExternalLink, Truck, Package } from "lucide-react";
+import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check, Heart, Clock, ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Flag, UtensilsCrossed, ChevronDown, ExternalLink, Truck, Package, Gift } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import useEmblaCarousel from "embla-carousel-react";
 
@@ -95,6 +105,8 @@ export default function DealDetail() {
   const [loyaltyRewardDescription, setLoyaltyRewardDescription] = useState<string | null>(null);
   const [loyaltyProgress, setLoyaltyProgress] = useState(0);
   const [loadingLoyalty, setLoadingLoyalty] = useState(false);
+  const [rewardDialogOpen, setRewardDialogOpen] = useState(false);
+  const [collectingReward, setCollectingReward] = useState(false);
   
   // ALL HOOKS MUST BE CALLED BEFORE ANY CONDITIONAL RETURNS
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
@@ -405,6 +417,41 @@ export default function DealDetail() {
       });
     } finally {
       setIsSubmittingReport(false);
+    }
+  };
+
+  const handleCollectReward = () => {
+    setRewardDialogOpen(true);
+  };
+
+  const confirmCollectReward = async () => {
+    if (!deal?.business.id) return;
+
+    setCollectingReward(true);
+    try {
+      const { data, error } = await supabase.rpc("redeem_loyalty_reward", {
+        p_business_id: deal.business.id,
+      });
+
+      if (error) throw error;
+
+      toast({
+        title: "Reward collected!",
+        description: "Show this screen to staff to claim your reward.",
+      });
+
+      // Refresh loyalty data
+      await loadLoyalty();
+      setRewardDialogOpen(false);
+    } catch (error: any) {
+      console.error("Error collecting reward:", error);
+      toast({
+        variant: "destructive",
+        title: "Error collecting reward",
+        description: error.message || "Failed to collect reward. Please try again.",
+      });
+    } finally {
+      setCollectingReward(false);
     }
   };
 
@@ -938,6 +985,25 @@ export default function DealDetail() {
                   <p className="text-sm text-muted-foreground">{loyaltyRewardDescription}</p>
                 </div>
               )}
+
+              {loyaltyProgress < loyaltyStampsRequired && (
+                <p className="text-sm text-muted-foreground pt-3 border-t">
+                  You need {loyaltyStampsRequired - loyaltyProgress} more stamp{loyaltyStampsRequired - loyaltyProgress !== 1 ? 's' : ''} to get your reward.
+                </p>
+              )}
+
+              {loyaltyProgress >= loyaltyStampsRequired && (
+                <div className="pt-3 border-t">
+                  <Button
+                    className="w-full"
+                    onClick={handleCollectReward}
+                  >
+                    <Gift className="h-4 w-4 mr-2" />
+                    Collect your reward
+                  </Button>
+                </div>
+              )}
+
               <div className="pt-3 border-t">
                 <p className="text-xs text-muted-foreground">
                   Collect stamps by redeeming offers at this business
@@ -1154,6 +1220,38 @@ export default function DealDetail() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Reward Collection Confirmation Dialog */}
+      <AlertDialog open={rewardDialogOpen} onOpenChange={setRewardDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Collect your reward at {deal?.business.name}?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="space-y-2">
+              <p>
+                You have <strong>{loyaltyProgress} / {loyaltyStampsRequired}</strong> stamps.
+              </p>
+              {loyaltyRewardDescription && (
+                <p className="flex items-center gap-2">
+                  <Ticket className="h-4 w-4" />
+                  <strong>Reward:</strong> {loyaltyRewardDescription}
+                </p>
+              )}
+              <p className="text-sm">
+                Once you collect this reward, your stamp count will be reduced by {loyaltyStampsRequired}. 
+                Show this screen to staff to claim it.
+              </p>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={collectingReward}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmCollectReward} disabled={collectingReward}>
+              {collectingReward ? "Collecting..." : "Confirm and collect"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <BottomNav />
     </div>
