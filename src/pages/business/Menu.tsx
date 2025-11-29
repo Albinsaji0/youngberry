@@ -6,12 +6,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { UtensilsCrossed, Edit, Trash2, Plus } from "lucide-react";
+import { UtensilsCrossed, Edit, Trash2, Plus, ChevronUp, ChevronDown, GripVertical } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface Business {
   id: string;
@@ -26,6 +26,8 @@ interface MenuItem {
   price: number;
   is_available: boolean;
   section_name: string;
+  tags: string[] | null;
+  position: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -42,8 +44,11 @@ export default function BusinessMenu() {
     description: "",
     price: "",
     section_name: "",
+    tags: "",
     is_available: true,
   });
+  const [renamingSectionFrom, setRenamingSectionFrom] = useState<string | null>(null);
+  const [renamingSectionTo, setRenamingSectionTo] = useState("");
 
   useEffect(() => {
     if (business) {
@@ -58,7 +63,8 @@ export default function BusinessMenu() {
         .select("*")
         .eq("business_id", business.id)
         .order("section_name", { ascending: true })
-        .order("name", { ascending: true });
+        .order("position", { ascending: true, nullsFirst: false })
+        .order("created_at", { ascending: true });
 
       if (error) throw error;
       setMenuItems(data || []);
@@ -73,6 +79,8 @@ export default function BusinessMenu() {
     }
   };
 
+  const sections = Array.from(new Set(menuItems.map(item => item.section_name))).sort();
+
   const handleOpenDialog = (item?: MenuItem) => {
     if (item) {
       setEditingItem(item);
@@ -81,6 +89,7 @@ export default function BusinessMenu() {
         description: item.description || "",
         price: item.price.toString(),
         section_name: item.section_name,
+        tags: item.tags ? item.tags.join(", ") : "",
         is_available: item.is_available,
       });
     } else {
@@ -90,6 +99,7 @@ export default function BusinessMenu() {
         description: "",
         price: "",
         section_name: "",
+        tags: "",
         is_available: true,
       });
     }
@@ -121,10 +131,15 @@ export default function BusinessMenu() {
         toast({
           variant: "destructive",
           title: "Section required",
-          description: "Please enter a section name (e.g., 'Mains', 'Drinks')",
+          description: "Please enter a section name (e.g., 'Burgers', 'Pizza', 'Drinks')",
         });
         return;
       }
+
+      const tagsArray = formData.tags
+        .split(",")
+        .map(t => t.trim())
+        .filter(t => t.length > 0);
 
       const itemData = {
         business_id: business.id,
@@ -132,6 +147,7 @@ export default function BusinessMenu() {
         description: formData.description.trim() || null,
         price,
         section_name: formData.section_name.trim(),
+        tags: tagsArray.length > 0 ? tagsArray : null,
         is_available: formData.is_available,
       };
 
@@ -221,12 +237,85 @@ export default function BusinessMenu() {
     }
   };
 
+  const handleMoveItem = async (item: MenuItem, direction: "up" | "down") => {
+    const sectionItems = menuItems.filter(i => i.section_name === item.section_name);
+    const currentIndex = sectionItems.findIndex(i => i.id === item.id);
+    
+    if (
+      (direction === "up" && currentIndex === 0) ||
+      (direction === "down" && currentIndex === sectionItems.length - 1)
+    ) {
+      return;
+    }
+
+    const swapIndex = direction === "up" ? currentIndex - 1 : currentIndex + 1;
+    const swapItem = sectionItems[swapIndex];
+
+    try {
+      const updates = [
+        {
+          id: item.id,
+          position: swapItem.position ?? swapIndex,
+        },
+        {
+          id: swapItem.id,
+          position: item.position ?? currentIndex,
+        },
+      ];
+
+      for (const update of updates) {
+        const { error } = await supabase
+          .from("menu_item")
+          .update({ position: update.position })
+          .eq("id", update.id);
+        if (error) throw error;
+      }
+
+      loadMenuItems();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error reordering",
+        description: error.message,
+      });
+    }
+  };
+
+  const handleRenameSection = async () => {
+    if (!renamingSectionFrom || !renamingSectionTo.trim()) return;
+
+    try {
+      const { error } = await supabase
+        .from("menu_item")
+        .update({ section_name: renamingSectionTo.trim() })
+        .eq("business_id", business.id)
+        .eq("section_name", renamingSectionFrom);
+
+      if (error) throw error;
+
+      toast({
+        title: "Section renamed",
+        description: `"${renamingSectionFrom}" renamed to "${renamingSectionTo.trim()}"`,
+      });
+
+      setRenamingSectionFrom(null);
+      setRenamingSectionTo("");
+      loadMenuItems();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error renaming section",
+        description: error.message,
+      });
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex justify-between items-start">
         <div>
           <h1 className="text-3xl font-bold">Menu</h1>
-          <p className="text-muted-foreground">Manage your click & collect menu items</p>
+          <p className="text-muted-foreground mt-1">Add sections like Burgers, Pizza, Drinks and list items under each</p>
         </div>
         <Button onClick={() => handleOpenDialog()}>
           <Plus className="h-4 w-4 mr-2" />
@@ -234,92 +323,142 @@ export default function BusinessMenu() {
         </Button>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <UtensilsCrossed className="h-5 w-5" />
-            Menu Items
-          </CardTitle>
-          <CardDescription>
-            Items available for student click & collect orders
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <div className="text-center py-8 text-muted-foreground">Loading menu...</div>
-          ) : menuItems.length === 0 ? (
-            <div className="text-center py-12 space-y-4">
-              <div className="mx-auto w-16 h-16 rounded-full bg-muted flex items-center justify-center">
-                <UtensilsCrossed className="h-8 w-8 text-muted-foreground" />
-              </div>
-              <p className="text-lg font-medium">No menu items yet</p>
-              <p className="text-sm text-muted-foreground">Add your first menu item to start accepting orders</p>
+      {loading ? (
+        <Card>
+          <CardContent className="text-center py-8">
+            <div className="text-muted-foreground">Loading menu...</div>
+          </CardContent>
+        </Card>
+      ) : menuItems.length === 0 ? (
+        <Card>
+          <CardContent className="text-center py-12 space-y-4">
+            <div className="mx-auto w-16 h-16 rounded-full bg-muted flex items-center justify-center">
+              <UtensilsCrossed className="h-8 w-8 text-muted-foreground" />
             </div>
-          ) : (
-            <div className="border rounded-lg">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Item</TableHead>
-                    <TableHead>Section</TableHead>
-                    <TableHead>Price</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {menuItems.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell>
-                        <div>
-                          <div className="font-medium">{item.name}</div>
-                          {item.description && (
-                            <div className="text-sm text-muted-foreground">{item.description}</div>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>{item.section_name}</TableCell>
-                      <TableCell>£{item.price.toFixed(2)}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            checked={item.is_available}
-                            onCheckedChange={() => handleToggleAvailability(item)}
-                          />
-                          <Badge variant={item.is_available ? "default" : "secondary"}>
-                            {item.is_available ? "Available" : "Unavailable"}
-                          </Badge>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
+            <p className="text-lg font-medium">No menu items yet</p>
+            <p className="text-sm text-muted-foreground">Click "Add Item" to create your first menu section and item</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-6">
+          {sections.map(section => {
+            const sectionItems = menuItems.filter(item => item.section_name === section);
+            return (
+              <Card key={section}>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="flex items-center gap-2">
+                      <UtensilsCrossed className="h-5 w-5" />
+                      {section}
+                    </CardTitle>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setRenamingSectionFrom(section);
+                        setRenamingSectionTo(section);
+                      }}
+                    >
+                      <Edit className="h-4 w-4 mr-2" />
+                      Rename
+                    </Button>
+                  </div>
+                  <CardDescription>
+                    {sectionItems.length} item{sectionItems.length !== 1 ? "s" : ""}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {sectionItems.map((item, index) => (
+                      <div
+                        key={item.id}
+                        className={cn(
+                          "flex items-start gap-3 p-3 rounded-lg border bg-card",
+                          !item.is_available && "opacity-60"
+                        )}
+                      >
+                        <div className="flex flex-col gap-1 pt-1">
                           <Button
-                            size="sm"
                             variant="ghost"
-                            onClick={() => handleOpenDialog(item)}
+                            size="sm"
+                            className="h-6 w-6 p-0"
+                            onClick={() => handleMoveItem(item, "up")}
+                            disabled={index === 0}
                           >
-                            <Edit className="h-4 w-4" />
+                            <ChevronUp className="h-4 w-4" />
                           </Button>
+                          <GripVertical className="h-4 w-4 text-muted-foreground" />
                           <Button
-                            size="sm"
                             variant="ghost"
-                            onClick={() => handleDeleteItem(item)}
+                            size="sm"
+                            className="h-6 w-6 p-0"
+                            onClick={() => handleMoveItem(item, "down")}
+                            disabled={index === sectionItems.length - 1}
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <ChevronDown className="h-4 w-4" />
                           </Button>
                         </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                        
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1 min-w-0">
+                              <div className="font-medium">{item.name}</div>
+                              {item.description && (
+                                <div className="text-sm text-muted-foreground mt-1">{item.description}</div>
+                              )}
+                              {item.tags && item.tags.length > 0 && (
+                                <div className="flex flex-wrap gap-1 mt-2">
+                                  {item.tags.map((tag, i) => (
+                                    <Badge key={i} variant="secondary" className="text-xs">
+                                      {tag}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                            <div className="text-right font-medium whitespace-nowrap">
+                              £{item.price.toFixed(2)}
+                            </div>
+                          </div>
+                          
+                          <div className="flex items-center gap-2 mt-3">
+                            <Switch
+                              checked={item.is_available}
+                              onCheckedChange={() => handleToggleAvailability(item)}
+                            />
+                            <span className="text-sm text-muted-foreground">
+                              {item.is_available ? "Available" : "Unavailable"}
+                            </span>
+                            <div className="flex-1" />
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleOpenDialog(item)}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleDeleteItem(item)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
 
+      {/* Add/Edit Item Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>{editingItem ? "Edit Menu Item" : "Add Menu Item"}</DialogTitle>
             <DialogDescription>
@@ -328,12 +467,12 @@ export default function BusinessMenu() {
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <Label htmlFor="name">Name *</Label>
+              <Label htmlFor="name">Item Name *</Label>
               <Input
                 id="name"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="e.g. Cheeseburger"
+                placeholder="e.g. Classic Burger"
               />
             </div>
             <div>
@@ -342,7 +481,7 @@ export default function BusinessMenu() {
                 id="description"
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                placeholder="Describe your item"
+                placeholder="Beef patty, cheese, lettuce, tomato..."
                 rows={3}
               />
             </div>
@@ -365,9 +504,21 @@ export default function BusinessMenu() {
                   id="section_name"
                   value={formData.section_name}
                   onChange={(e) => setFormData({ ...formData, section_name: e.target.value })}
-                  placeholder="e.g. Burgers, Pizza, Drinks"
+                  placeholder="e.g. Burgers, Pizza"
                 />
               </div>
+            </div>
+            <div>
+              <Label htmlFor="tags">Tags (optional)</Label>
+              <Input
+                id="tags"
+                value={formData.tags}
+                onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
+                placeholder="vegan, halal, spicy (comma separated)"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Separate tags with commas. Examples: vegan, halal, spicy, gluten-free
+              </p>
             </div>
             <div className="flex items-center gap-2">
               <Switch
@@ -384,6 +535,43 @@ export default function BusinessMenu() {
             </Button>
             <Button onClick={handleSaveItem}>
               {editingItem ? "Update" : "Add"} Item
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Rename Section Dialog */}
+      <Dialog open={!!renamingSectionFrom} onOpenChange={(open) => {
+        if (!open) {
+          setRenamingSectionFrom(null);
+          setRenamingSectionTo("");
+        }
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rename Section</DialogTitle>
+            <DialogDescription>
+              Rename "{renamingSectionFrom}" to a new section name
+            </DialogDescription>
+          </DialogHeader>
+          <div>
+            <Label htmlFor="new-section-name">New Section Name</Label>
+            <Input
+              id="new-section-name"
+              value={renamingSectionTo}
+              onChange={(e) => setRenamingSectionTo(e.target.value)}
+              placeholder="Enter new section name"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setRenamingSectionFrom(null);
+              setRenamingSectionTo("");
+            }}>
+              Cancel
+            </Button>
+            <Button onClick={handleRenameSection}>
+              Rename Section
             </Button>
           </DialogFooter>
         </DialogContent>

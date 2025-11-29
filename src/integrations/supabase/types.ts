@@ -646,8 +646,10 @@ export type Database = {
           id: string
           is_available: boolean
           name: string
+          position: number | null
           price: number
           section_name: string
+          tags: string[] | null
           updated_at: string
         }
         Insert: {
@@ -658,8 +660,10 @@ export type Database = {
           id?: string
           is_available?: boolean
           name: string
+          position?: number | null
           price: number
           section_name: string
+          tags?: string[] | null
           updated_at?: string
         }
         Update: {
@@ -670,8 +674,10 @@ export type Database = {
           id?: string
           is_available?: boolean
           name?: string
+          position?: number | null
           price?: number
           section_name?: string
+          tags?: string[] | null
           updated_at?: string
         }
         Relationships: [
