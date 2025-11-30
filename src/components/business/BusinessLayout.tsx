@@ -87,7 +87,17 @@ export function BusinessLayout() {
     navigate("/login");
   };
 
-  // Core navigation items only (no click & collect or bookings)
+  // Bottom tab items (main 4 sections)
+  const bottomTabItems = useMemo(() => {
+    return [
+      { label: "Deals", path: "/business/dashboard", icon: Package },
+      { label: "Menu", path: "/business/menu", icon: UtensilsCrossed },
+      { label: "Redemptions", path: "/business/redemptions", icon: Receipt },
+      { label: "QR & Codes", path: "/business/qr", icon: QrCode },
+    ];
+  }, []);
+
+  // All navigation items (for hamburger menu)
   const navItems = useMemo(() => {
     return [
       { label: "Deals", path: "/business/dashboard", icon: Package },
@@ -256,9 +266,35 @@ export function BusinessLayout() {
       </nav>
 
       {/* Content Area */}
-      <main className="container mx-auto px-4 py-6 md:py-6 pt-20 md:pt-0">
+      <main className="container mx-auto px-4 py-6 md:py-6 pt-20 md:pt-0 pb-24 md:pb-6">
         <Outlet context={{ business }} />
       </main>
+
+      {/* Mobile Bottom Navigation - Instagram style */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-card border-t z-40">
+        <div className="flex items-center justify-around px-2 py-3">
+          {bottomTabItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = location.pathname === item.path;
+            
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                className={cn(
+                  "flex flex-col items-center gap-1 px-3 py-1 rounded-lg transition-colors min-w-[70px]",
+                  isActive
+                    ? "text-primary"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <Icon className={cn("h-6 w-6", isActive && "fill-primary")} />
+                <span className="text-xs font-medium">{item.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }
