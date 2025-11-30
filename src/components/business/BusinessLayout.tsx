@@ -4,8 +4,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
-import { Package, BarChart3, QrCode, Settings, Zap, Loader2, LogOut, Calculator, HelpCircle, Receipt, UtensilsCrossed, Ticket } from "lucide-react";
+import { Package, BarChart3, QrCode, Settings, Zap, Loader2, LogOut, Calculator, HelpCircle, Receipt, UtensilsCrossed, Ticket, Menu, User } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 interface Business {
   id: string;
@@ -20,6 +27,7 @@ export function BusinessLayout() {
   const { toast } = useToast();
   const [business, setBusiness] = useState<Business | null>(null);
   const [loading, setLoading] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     loadBusiness();
@@ -116,8 +124,8 @@ export function BusinessLayout() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b bg-card">
+      {/* Desktop Header - Hidden on mobile */}
+      <header className="hidden md:block border-b bg-card">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
@@ -140,8 +148,87 @@ export function BusinessLayout() {
         </div>
       </header>
 
-      {/* Navigation Tabs */}
-      <nav className="border-b bg-card">
+      {/* Mobile Header - Visible only on mobile */}
+      <header className="md:hidden fixed top-0 left-0 right-0 z-50 border-b bg-card">
+        <div className="flex items-center justify-between px-4 py-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setMobileMenuOpen(true)}
+            className="h-10 w-10 p-0"
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg font-bold">Youngberry</h1>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate("/business/settings")}
+            className="h-10 w-10 p-0"
+          >
+            <User className="h-5 w-5" />
+          </Button>
+        </div>
+      </header>
+
+      {/* Mobile Drawer Menu */}
+      <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+        <SheetContent side="left" className="w-[80%] max-w-sm">
+          <SheetHeader className="border-b pb-4">
+            <div className="flex items-center gap-3">
+              <Avatar className="h-12 w-12">
+                <AvatarImage src={business.logo_url || ""} />
+                <AvatarFallback className="bg-primary text-primary-foreground">
+                  {business.name.substring(0, 2).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <div>
+                <SheetTitle>{business.name}</SheetTitle>
+                <p className="text-sm text-muted-foreground">Business Dashboard</p>
+              </div>
+            </div>
+          </SheetHeader>
+          
+          <div className="flex flex-col py-4">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = location.pathname === item.path;
+              
+              return (
+                <SheetClose key={item.path} asChild>
+                  <Link
+                    to={item.path}
+                    className={cn(
+                      "flex items-center gap-3 px-6 py-4 text-base font-medium transition-colors",
+                      isActive
+                        ? "bg-primary/10 text-primary border-r-4 border-primary"
+                        : "text-foreground hover:bg-muted"
+                    )}
+                  >
+                    <Icon className="h-5 w-5" />
+                    {item.label}
+                  </Link>
+                </SheetClose>
+              );
+            })}
+            
+            <SheetClose asChild>
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-3 px-6 py-4 text-base font-medium text-foreground hover:bg-muted transition-colors mt-4 border-t pt-8"
+              >
+                <LogOut className="h-5 w-5" />
+                Logout
+              </button>
+            </SheetClose>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Desktop Navigation Tabs - Hidden on mobile */}
+      <nav className="hidden md:block border-b bg-card">
         <div className="container mx-auto px-4">
           <div className="flex gap-1 overflow-x-auto">
             {navItems.map((item) => {
@@ -169,7 +256,7 @@ export function BusinessLayout() {
       </nav>
 
       {/* Content Area */}
-      <main className="container mx-auto px-4 py-6">
+      <main className="container mx-auto px-4 py-6 md:py-6 pt-20 md:pt-0">
         <Outlet context={{ business }} />
       </main>
     </div>
