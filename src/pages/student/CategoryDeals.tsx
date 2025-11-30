@@ -34,6 +34,8 @@ export default function CategoryDeals() {
 
   const fetchDeals = async () => {
     try {
+      const now = new Date().toISOString();
+      
       const { data, error } = await supabase
         .from('deal')
         .select(`
@@ -50,6 +52,8 @@ export default function CategoryDeals() {
         `)
         .eq('status', 'active')
         .eq('category', decodeURIComponent(category!))
+        .or(`start_date.is.null,start_date.lte.${now}`)
+        .or(`end_date.is.null,end_date.gte.${now}`)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
