@@ -87,7 +87,8 @@ export default function BusinessDashboard() {
         *,
         redemption(count)
       `)
-        .eq("business_id", business.id);
+        .eq("business_id", business.id)
+        .order("created_at", { ascending: false });
 
       if (dealsError) throw dealsError;
 
@@ -96,6 +97,23 @@ export default function BusinessDashboard() {
           ...deal,
           redemption_count: deal.redemption?.[0]?.count || 0,
         }));
+
+        // Auto-expire boosts that have passed their expiry time
+        const now = new Date();
+        const expiredBoosts = dealsWithCounts.filter(
+          deal => deal.is_boosted && deal.boost_expires_at && new Date(deal.boost_expires_at) <= now
+        );
+
+        if (expiredBoosts.length > 0) {
+          // Update expired boosts in batch
+          for (const deal of expiredBoosts) {
+            await supabase
+              .from("deal")
+              .update({ is_boosted: false })
+              .eq("id", deal.id);
+          }
+        }
+
         setDeals(dealsWithCounts);
         setFilteredDeals(dealsWithCounts);
       }
@@ -110,9 +128,38 @@ export default function BusinessDashboard() {
   };
 
   const handleTogglePause = async (dealId: string, currentStatus: string) => {
-    try {
-      const newStatus = currentStatus === "active" ? "paused" : "active";
+    const newStatus = currentStatus === "active" ? "paused" : "active";
+    
+    // ONE ACTIVE DEAL RULE: If trying to activate a paused/expired deal, check for existing active deals
+    if (newStatus === "active") {
+      const { data: existingActiveDeals, error: checkError } = await supabase
+        .from("deal")
+        .select("id, title")
+        .eq("business_id", business.id)
+        .eq("status", "active")
+        .neq("id", dealId) // Exclude the current deal
+        .limit(1);
 
+      if (checkError) {
+        toast({
+          variant: "destructive",
+          title: "Error checking deals",
+          description: checkError.message,
+        });
+        return;
+      }
+
+      if (existingActiveDeals && existingActiveDeals.length > 0) {
+        toast({
+          variant: "destructive",
+          title: "Cannot activate deal",
+          description: "You already have a live deal. Please pause your current deal first.",
+        });
+        return;
+      }
+    }
+
+    try {
       const { error } = await supabase
         .from("deal")
         .update({ status: newStatus })
@@ -173,9 +220,13 @@ export default function BusinessDashboard() {
         new Date(deal.boost_expires_at) > new Date()
       ) {
         const expiresAt = new Date(deal.boost_expires_at);
+        const diffMs = expiresAt.getTime() - Date.now();
+        const hours = Math.floor(diffMs / (1000 * 60 * 60));
+        const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
         toast({
-          title: "Already boosted",
-          description: `This deal is already boosted until ${expiresAt.toLocaleString()}.`,
+          title: "Deal is already boosted",
+          description: `This deal is already boosted until ${hours}h ${minutes}m from now.`,
+          variant: "default"
         });
         return;
       }
@@ -184,8 +235,8 @@ export default function BusinessDashboard() {
       if (business.boost_credits <= 0) {
         toast({
           variant: "destructive",
-          title: "No Boost credits",
-          description: "You have no Boost credits. Buy more in the Boosts tab.",
+          title: "No Boost credits available",
+          description: "Buy Boost credits in the Boosts tab first.",
         });
         return;
       }
@@ -219,8 +270,6 @@ export default function BusinessDashboard() {
           business_id: business.id,
           type: "spend",
           credits: -1,
-          amount_paid: 0,
-          currency: "GBP",
           related_deal_id: dealId,
         });
 
@@ -228,10 +277,12 @@ export default function BusinessDashboard() {
 
       toast({
         title: "Boost activated for 24 hours",
+        description: "Your deal will be featured to students.",
       });
 
       await loadDeals();
     } catch (error: any) {
+      console.error("Error boosting deal:", error);
       toast({
         variant: "destructive",
         title: "Error boosting deal",
@@ -248,7 +299,7 @@ export default function BusinessDashboard() {
     const expiresAt = new Date(deal.boost_expires_at);
 
     if (expiresAt <= now) {
-      return { text: "Boost expired", variant: "outline" as const };
+      return { text: "Boost expired", variant: "secondary" as const };
     }
 
     const diffMs = expiresAt.getTime() - now.getTime();
@@ -256,8 +307,8 @@ export default function BusinessDashboard() {
     const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
 
     return {
-      text: `Boosted • ends in ${hours}h ${minutes}m`,
-      variant: "secondary" as const,
+      text: `Boosted • ${hours}h ${minutes}m left`,
+      variant: "default" as const,
     };
   };
 
@@ -268,6 +319,10 @@ export default function BusinessDashboard() {
       d.boost_expires_at &&
       new Date(d.boost_expires_at) > new Date()
   ).length;
+
+  // Separate active and past deals
+  const activeDeal = deals.find(deal => deal.status === "active");
+  const pastDeals = deals.filter(deal => deal.status !== "active");
 
   return (
     <div className="space-y-6">
@@ -286,13 +341,14 @@ export default function BusinessDashboard() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Deals</CardTitle>
+            <CardTitle className="text-sm font-medium">Total Deals</CardTitle>
             <Target className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {deals.filter((d) => d.status === "active").length}
-            </div>
+            <div className="text-2xl font-bold">{deals.length}</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {activeDeal ? "1 live" : "0 live"} • {pastDeals.length} past
+            </p>
           </CardContent>
         </Card>
 
@@ -322,74 +378,153 @@ export default function BusinessDashboard() {
         </Card>
       </div>
 
-      {/* Filters & Deals Table */}
+      {/* Current Live Deal Section */}
       <Card>
         <CardHeader>
-          <CardTitle>Your Deals</CardTitle>
-          <CardDescription>Manage and monitor your deals</CardDescription>
+          <CardTitle>Current Live Deal</CardTitle>
+          <CardDescription>Your active deal visible to students</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {!activeDeal ? (
+            <div className="text-center py-8">
+              <p className="text-muted-foreground mb-4">
+                You don't have a live deal yet. Create one to start attracting students.
+              </p>
+              <Button onClick={() => navigate("/business/new-deal")}>
+                Create Deal
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-start justify-between">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-2">
+                    <h3 className="text-lg font-semibold">{activeDeal.title}</h3>
+                    <Badge variant="default">Live</Badge>
+                    {getBoostStatus(activeDeal) && (
+                      <Badge variant={getBoostStatus(activeDeal)!.variant}>
+                        {getBoostStatus(activeDeal)!.text}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-sm text-muted-foreground mb-2">
+                    Category: {activeDeal.category}
+                  </p>
+                  <div className="flex gap-2 flex-wrap">
+                    {activeDeal.redemption_count > 0 && (
+                      <Badge variant="secondary">
+                        {activeDeal.redemption_count} redemption{activeDeal.redemption_count !== 1 ? "s" : ""}
+                      </Badge>
+                    )}
+                    <Badge variant="outline">{activeDeal.view_count} views</Badge>
+                  </div>
+                </div>
+              </div>
+              <div className="flex gap-2 flex-wrap">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate(`/business/deals/${activeDeal.id}/edit`)}
+                >
+                  <Edit className="h-4 w-4 mr-1" />
+                  Edit
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleTogglePause(activeDeal.id, activeDeal.status)}
+                >
+                  <Pause className="h-4 w-4 mr-1" />
+                  Pause Deal
+                </Button>
+                {(!activeDeal.is_boosted || (activeDeal.boost_expires_at && new Date(activeDeal.boost_expires_at) <= new Date())) && (
+                  <Button
+                    variant="default"
+                    size="sm"
+                    onClick={() => handleBoostDeal(activeDeal.id)}
+                    disabled={!business || business.boost_credits <= 0}
+                  >
+                    <Zap className="h-4 w-4 mr-1" />
+                    Boost for 24h
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Past Deals Section */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div className="space-y-1">
+            <CardTitle>Past Deals</CardTitle>
+            <CardDescription>Paused, expired, or ended deals</CardDescription>
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1">
-              <Input
-                placeholder="Search deals..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
+          {pastDeals.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              No past deals yet.
             </div>
+          ) : (
+            <>
+              <div className="flex flex-col md:flex-row gap-4">
+                <div className="flex-1">
+                  <Input
+                    placeholder="Search deals..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
 
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-full md:w-40">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="paused">Paused</SelectItem>
-                <SelectItem value="scheduled">Scheduled</SelectItem>
-                <SelectItem value="expired">Expired</SelectItem>
-              </SelectContent>
-            </Select>
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="w-full md:w-40">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="paused">Paused</SelectItem>
+                    <SelectItem value="scheduled">Scheduled</SelectItem>
+                    <SelectItem value="expired">Expired</SelectItem>
+                  </SelectContent>
+                </Select>
 
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="w-full md:w-40">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                {Array.from(new Set(deals.map((d) => d.category))).map((cat) => (
-                  <SelectItem key={cat} value={cat}>
-                    {cat}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Button onClick={() => navigate("/business/deals/new")}>
-              Create Deal
-            </Button>
-          </div>
-
-          {/* Deals Table */}
-          <div className="border rounded-lg">
-            {filteredDeals.length === 0 ? (
-              <div className="p-8 text-center text-muted-foreground">
-                No deals match your filters.
+                <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                  <SelectTrigger className="w-full md:w-40">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Categories</SelectItem>
+                    {Array.from(new Set(pastDeals.map((d) => d.category))).map((cat) => (
+                      <SelectItem key={cat} value={cat}>
+                        {cat}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Deal</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Views</TableHead>
-                    <TableHead>Redemptions</TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredDeals.map((deal) => (
+
+              {/* Deals Table */}
+              <div className="border rounded-lg">
+                {filteredDeals.filter(d => d.status !== "active").length === 0 ? (
+                  <div className="p-8 text-center text-muted-foreground">
+                    No past deals match your filters.
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Deal</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Category</TableHead>
+                        <TableHead>Views</TableHead>
+                        <TableHead>Redemptions</TableHead>
+                        <TableHead>Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredDeals.filter(d => d.status !== "active").map((deal) => (
                     <TableRow key={deal.id}>
                       <TableCell>
                         <div>
@@ -469,11 +604,13 @@ export default function BusinessDashboard() {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </div>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
     </div>

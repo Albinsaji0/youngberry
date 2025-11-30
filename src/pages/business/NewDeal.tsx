@@ -173,6 +173,26 @@ export default function NewDeal() {
         businessData = newBusiness;
       }
 
+      // Check if business already has an active deal (ONE ACTIVE DEAL RULE)
+      const { data: existingActiveDeals, error: checkError } = await supabase
+        .from("deal")
+        .select("id, title")
+        .eq("business_id", businessData.id)
+        .eq("status", "active")
+        .limit(1);
+
+      if (checkError) throw checkError;
+
+      if (existingActiveDeals && existingActiveDeals.length > 0) {
+        toast({
+          variant: "destructive",
+          title: "Cannot create deal",
+          description: "You already have a live deal. Please pause or end your current deal before creating a new one.",
+        });
+        setLoading(false);
+        return;
+      }
+
       let imageUrl: string | null = null;
 
       // Upload image if one was selected
