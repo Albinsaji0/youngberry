@@ -11,6 +11,16 @@ import { useToast } from "@/hooks/use-toast";
 import { ProfileCompleteness } from "@/components/business/ProfileCompleteness";
 import { DashboardTips } from "@/components/business/DashboardTips";
 import { Target, TrendingUp, Zap, Edit, Pause, Play, Trash2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface Business {
   id: string;
@@ -51,6 +61,7 @@ export default function BusinessDashboard() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [dealToDelete, setDealToDelete] = useState<string | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -182,24 +193,35 @@ export default function BusinessDashboard() {
     }
   };
 
-  const handleDeleteDeal = async (dealId: string) => {
-    if (!confirm("Are you sure you want to delete this deal?")) return;
+  const handleDeleteDeal = async () => {
+    if (!dealToDelete) return;
 
     try {
-      const { error } = await supabase.from("deal").delete().eq("id", dealId);
+      // Soft delete: update status to expired and clear boost if active
+      const { error } = await supabase
+        .from("deal")
+        .update({
+          status: "expired",
+          is_boosted: false,
+          boost_expires_at: new Date().toISOString()
+        })
+        .eq("id", dealToDelete)
+        .eq("business_id", business.id);
 
       if (error) throw error;
 
       toast({
         title: "Deal deleted",
+        description: "Students can no longer see this deal."
       });
 
+      setDealToDelete(null);
       await loadDeals();
     } catch (error: any) {
       console.error("Error deleting deal:", error);
       toast({
         variant: "destructive",
-        title: "Error deleting deal",
+        title: "Failed to delete deal",
         description: error.message || "Please try again"
       });
     }
@@ -597,7 +619,7 @@ export default function BusinessDashboard() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => handleDeleteDeal(deal.id)}
+                            onClick={() => setDealToDelete(deal.id)}
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -613,6 +635,22 @@ export default function BusinessDashboard() {
           )}
         </CardContent>
       </Card>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={!!dealToDelete} onOpenChange={(open) => !open && setDealToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this deal?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will stop students from seeing this deal. You'll still see it in your past deals history.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteDeal}>Delete deal</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
