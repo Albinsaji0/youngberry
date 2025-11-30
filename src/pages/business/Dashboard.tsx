@@ -162,24 +162,35 @@ export default function BusinessDashboard() {
     if (!business) return;
 
     try {
-      if (business.boost_credits <= 0) {
+      // Find the deal
+      const deal = deals.find((d) => d.id === dealId);
+      if (!deal) return;
+
+      // Check if already boosted and not expired
+      if (
+        deal.is_boosted &&
+        deal.boost_expires_at &&
+        new Date(deal.boost_expires_at) > new Date()
+      ) {
+        const expiresAt = new Date(deal.boost_expires_at);
         toast({
-          variant: "destructive",
-          title: "No Boost credits",
-          description: "You have no Boost credits. Go to the Boosts tab to buy more.",
+          title: "Already boosted",
+          description: `This deal is already boosted until ${expiresAt.toLocaleString()}.`,
         });
         return;
       }
 
-      // Decrement credits
-      const { error: updateBusinessError } = await supabase
-        .from("business")
-        .update({ boost_credits: business.boost_credits - 1 })
-        .eq("id", business.id);
+      // Check credits
+      if (business.boost_credits <= 0) {
+        toast({
+          variant: "destructive",
+          title: "No Boost credits",
+          description: "You have no Boost credits. Buy more in the Boosts tab.",
+        });
+        return;
+      }
 
-      if (updateBusinessError) throw updateBusinessError;
-
-      // Update deal
+      // Activate boost: set expires_at to 24 hours from now
       const boostExpiresAt = new Date();
       boostExpiresAt.setHours(boostExpiresAt.getHours() + 24);
 
@@ -192,6 +203,14 @@ export default function BusinessDashboard() {
         .eq("id", dealId);
 
       if (updateDealError) throw updateDealError;
+
+      // Decrement credits
+      const { error: updateBusinessError } = await supabase
+        .from("business")
+        .update({ boost_credits: business.boost_credits - 1 })
+        .eq("id", business.id);
+
+      if (updateBusinessError) throw updateBusinessError;
 
       // Insert transaction
       const { error: insertTxError } = await supabase
@@ -208,8 +227,7 @@ export default function BusinessDashboard() {
       if (insertTxError) throw insertTxError;
 
       toast({
-        title: "Deal boosted",
-        description: "Your deal has been boosted for 24 hours.",
+        title: "Boost activated for 24 hours",
       });
 
       await loadDeals();
@@ -221,6 +239,35 @@ export default function BusinessDashboard() {
       });
     }
   };
+
+  // Helper to get boost status display
+  const getBoostStatus = (deal: Deal) => {
+    if (!deal.boost_expires_at) return null;
+
+    const now = new Date();
+    const expiresAt = new Date(deal.boost_expires_at);
+
+    if (expiresAt <= now) {
+      return { text: "Boost expired", variant: "outline" as const };
+    }
+
+    const diffMs = expiresAt.getTime() - now.getTime();
+    const hours = Math.floor(diffMs / (1000 * 60 * 60));
+    const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+
+    return {
+      text: `Boosted • ends in ${hours}h ${minutes}m`,
+      variant: "secondary" as const,
+    };
+  };
+
+  // Calculate active boosts count
+  const activeBoostsCount = deals.filter(
+    (d) =>
+      d.is_boosted &&
+      d.boost_expires_at &&
+      new Date(d.boost_expires_at) > new Date()
+  ).length;
 
   return (
     <div className="space-y-6">
@@ -268,6 +315,9 @@ export default function BusinessDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{business?.boost_credits || 0}</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Active boosts: {activeBoostsCount}
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -344,14 +394,18 @@ export default function BusinessDashboard() {
                       <TableCell>
                         <div>
                           <div className="font-medium">{deal.title}</div>
-                          {deal.is_boosted &&
-                            deal.boost_expires_at &&
-                            new Date(deal.boost_expires_at) > new Date() && (
-                              <Badge variant="secondary" className="mt-1">
-                                <Zap className="h-3 w-3 mr-1" />
-                                Boosted
-                              </Badge>
-                            )}
+                          {(() => {
+                            const status = getBoostStatus(deal);
+                            if (status) {
+                              return (
+                                <Badge variant={status.variant} className="mt-1">
+                                  <Zap className="h-3 w-3 mr-1" />
+                                  {status.text}
+                                </Badge>
+                              );
+                            }
+                            return null;
+                          })()}
                         </div>
                       </TableCell>
                       <TableCell>
@@ -390,17 +444,21 @@ export default function BusinessDashboard() {
                               <Play className="h-4 w-4" />
                             )}
                           </Button>
-                          {!deal.is_boosted && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => handleBoostDeal(deal.id)}
-                              disabled={!business || business.boost_credits <= 0}
-                              title="Boost for 24 hours"
-                            >
-                              <Zap className="h-4 w-4" />
-                            </Button>
-                          )}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleBoostDeal(deal.id)}
+                            disabled={
+                              !business ||
+                              business.boost_credits <= 0 ||
+                              (deal.is_boosted &&
+                                deal.boost_expires_at &&
+                                new Date(deal.boost_expires_at) > new Date())
+                            }
+                            title="Boost for 24 hours"
+                          >
+                            <Zap className="h-4 w-4" />
+                          </Button>
                           <Button
                             size="sm"
                             variant="ghost"

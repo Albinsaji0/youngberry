@@ -83,7 +83,6 @@ export default function StudentHome() {
   const [areas, setAreas] = useState<string[]>([]);
   const [selectedArea, setSelectedArea] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [validNowOnly, setValidNowOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeBoostIndex, setActiveBoostIndex] = useState(0);
   const [carouselApi, setCarouselApi] = useState<CarouselApi>();
@@ -167,6 +166,8 @@ export default function StudentHome() {
     setLoading(true);
     setError(null);
     try {
+      const now = new Date().toISOString();
+      
       let query = supabase
         .from("deal")
         .select(`
@@ -182,7 +183,9 @@ export default function StudentHome() {
             longitude
           )
         `)
-        .eq("status", "active");
+        .eq("status", "active")
+        .or(`start_date.is.null,start_date.lte.${now}`)
+        .or(`end_date.is.null,end_date.gte.${now}`);
 
       if (selectedArea) {
         const { data: businessesInArea } = await supabase
@@ -311,16 +314,16 @@ export default function StudentHome() {
         deal.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         deal.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
         deal.business.name.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesValidNow = !validNowOnly || isValidNow(deal);
-      return matchesCategory && matchesSearch && matchesValidNow;
+      return matchesCategory && matchesSearch;
     });
   };
 
-  // Get boosted deals
+  // Get boosted deals (only those not expired)
+  const now = new Date();
   const activeBoostedDeals = deals.filter((deal) => {
     if (!deal.is_boosted) return false;
-    if (!deal.boost_expires_at) return true;
-    return new Date(deal.boost_expires_at) > new Date();
+    if (!deal.boost_expires_at) return false;
+    return new Date(deal.boost_expires_at) > now;
   });
 
   const boostedDeals = filterDeals(activeBoostedDeals);
@@ -501,16 +504,6 @@ export default function StudentHome() {
                 Within {radiusKm}km
               </Badge>
             )}
-            <div className="flex items-center gap-1.5">
-              <Switch
-                id="valid-now"
-                checked={validNowOnly}
-                onCheckedChange={setValidNowOnly}
-              />
-              <Label htmlFor="valid-now" className="text-xs cursor-pointer whitespace-nowrap">
-                Valid now
-              </Label>
-            </div>
           </div>
         </div>
 
@@ -681,7 +674,6 @@ export default function StudentHome() {
               onClick: () => {
                 setSelectedCategory(null);
                 setSearchQuery("");
-                setValidNowOnly(false);
                 setRadiusKm(null);
               },
             }}
