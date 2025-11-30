@@ -357,7 +357,7 @@ export default function StudentHome() {
   return (
     <div className="min-h-screen bg-background pb-20">
       {/* Header Bar */}
-      <header className="sticky top-0 z-50 bg-blue-50/50 border-b border-blue-100/50">
+      <header className="sticky top-0 z-50 bg-blue-50 border-b border-blue-100">
         <div className="max-w-5xl mx-auto px-4 py-3">
           <div className="flex items-center justify-between gap-4">
             {/* Left - minimal for now */}
@@ -384,7 +384,7 @@ export default function StudentHome() {
         </div>
         
         {/* Categories Strip - Full Width */}
-        <div className="border-t border-blue-100/50 bg-blue-50/30">
+        <div className="border-t border-blue-100 bg-blue-50">
           <div className="max-w-5xl mx-auto px-4 py-2">
             <div className="hidden sm:grid sm:grid-cols-7 gap-2">
               <button
@@ -663,7 +663,7 @@ export default function StudentHome() {
                       <Card className="transition-all hover:shadow-lg cursor-pointer overflow-hidden">
                         <div className="flex flex-col sm:flex-row">
                           {deal.image_url && (
-                            <div className="sm:w-64 aspect-video sm:aspect-square overflow-hidden bg-muted flex-shrink-0">
+                            <div className="sm:w-80 aspect-video overflow-hidden bg-muted flex-shrink-0">
                               <img
                                 src={deal.image_url}
                                 alt={deal.image_alt || deal.title}
