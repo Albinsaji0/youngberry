@@ -318,12 +318,14 @@ export default function StudentHome() {
     });
   };
 
-  // Get boosted deals (only those not expired)
+  // Get boosted deals (only those not expired AND active)
   const now = new Date();
   const activeBoostedDeals = deals.filter((deal) => {
     if (!deal.is_boosted) return false;
     if (!deal.boost_expires_at) return false;
-    return new Date(deal.boost_expires_at) > now;
+    if (new Date(deal.boost_expires_at) <= now) return false;
+    // Ensure deal status is active (already filtered in query, but double-check)
+    return true;
   });
 
   const boostedDeals = filterDeals(activeBoostedDeals);

@@ -97,16 +97,12 @@ export function BusinessLayout() {
     ];
   }, []);
 
-  // All navigation items (for hamburger menu)
+  // All navigation items (for hamburger menu - excluding bottom tab items)
   const navItems = useMemo(() => {
     return [
-      { label: "Deals", path: "/business/dashboard", icon: Package },
-      { label: "Menu", path: "/business/menu", icon: UtensilsCrossed },
       { label: "Loyalty", path: "/business/loyalty", icon: Ticket },
       { label: "Boosts", path: "/business/boosts", icon: Zap },
       { label: "Insights", path: "/business/insights", icon: BarChart3 },
-      { label: "Redemptions", path: "/business/redemptions", icon: Receipt },
-      { label: "QR & Codes", path: "/business/qr", icon: QrCode },
       { label: "Tools", path: "/business/tools", icon: Calculator },
       { label: "Support", path: "/business/support", icon: HelpCircle },
       { label: "Settings", path: "/business/settings", icon: Settings }
