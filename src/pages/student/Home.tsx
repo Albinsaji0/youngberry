@@ -17,6 +17,15 @@ import { DealListSkeleton } from "@/components/student/DealSkeleton";
 import { haversineDistanceMeters, formatDistance } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useIsMobile } from "@/hooks/use-mobile";
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+} from "@/components/ui/carousel";
+import type { CarouselApi } from "@/components/ui/carousel";
+import Autoplay from "embla-carousel-autoplay";
 
 interface Deal {
   id: string;
@@ -77,6 +86,8 @@ export default function StudentHome() {
   const [validNowOnly, setValidNowOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeBoostIndex, setActiveBoostIndex] = useState(0);
+  const [carouselApi, setCarouselApi] = useState<CarouselApi>();
+  const [currentSlide, setCurrentSlide] = useState(0);
   const [studentLocation, setStudentLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [radiusKm, setRadiusKm] = useState<number | null>(null);
   const [totalSavings, setTotalSavings] = useState(0);
@@ -315,7 +326,16 @@ export default function StudentHome() {
   const boostedDeals = filterDeals(activeBoostedDeals);
   const regularDeals = filterDeals(deals.filter((deal) => !activeBoostedDeals.includes(deal)));
 
-  // Auto-advance carousel on mobile
+  // Carousel API for dots
+  useEffect(() => {
+    if (!carouselApi) return;
+
+    carouselApi.on("select", () => {
+      setCurrentSlide(carouselApi.selectedScrollSnap());
+    });
+  }, [carouselApi]);
+
+  // Auto-advance carousel on mobile (backup for manual navigation)
   useEffect(() => {
     if (!isMobile || boostedDeals.length <= 1) return;
 
@@ -525,7 +545,7 @@ export default function StudentHome() {
               <Sparkles className="h-5 w-5 text-primary" />
               Featured
             </h2>
-            <DealListSkeleton count={isMobile ? 1 : 3} />
+            <DealListSkeleton count={isMobile ? 1 : 1} />
           </div>
         ) : boostedDeals.length > 0 && (
           <div className="mb-8">
@@ -534,136 +554,27 @@ export default function StudentHome() {
               Featured
             </h2>
             
-            {isMobile ? (
-              /* MOBILE: Carousel with one card, arrows, and dots */
-              (() => {
-                const safeIndex = activeBoostIndex >= boostedDeals.length ? 0 : activeBoostIndex;
-                const deal = boostedDeals[safeIndex];
-                const isBoosted = deal.is_boosted && (!deal.boost_expires_at || new Date(deal.boost_expires_at) > new Date());
-
-                return (
-                  <>
-                    <div className="relative">
-                      <Link to={`/student/deals/${deal.id}`} className="block">
-                        <Card className="transition-all hover:shadow-lg cursor-pointer overflow-hidden">
-                          {deal.image_url && (
-                            <div className="aspect-video w-full overflow-hidden bg-muted">
-                              <img
-                                src={deal.image_url}
-                                alt={deal.image_alt || deal.title}
-                                className="w-full h-full object-cover"
-                                onError={(e) => {
-                                  e.currentTarget.style.display = 'none';
-                                }}
-                              />
-                            </div>
-                          )}
-                          <CardHeader className="pb-3">
-                            <div className="flex items-center gap-2 mb-2">
-                              {isBoosted && (
-                                <Badge className="bg-primary">
-                                  <Sparkles className="h-3 w-3 mr-1" />
-                                  Boosted
-                                </Badge>
-                              )}
-                              {(deal.discount_percent || deal.discount_amount) && (
-                                <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">
-                                  {deal.discount_amount 
-                                    ? `£${deal.discount_amount} OFF` 
-                                    : `${deal.discount_percent}% OFF`}
-                                </Badge>
-                              )}
-                            </div>
-                            <CardTitle className="text-lg line-clamp-2">{deal.title}</CardTitle>
-                            {deal.description && (
-                              <CardDescription className="line-clamp-2">
-                                {deal.description}
-                              </CardDescription>
-                            )}
-                          </CardHeader>
-                          <CardContent>
-                            <div className="flex items-center gap-1 text-sm text-muted-foreground mb-2">
-                              <MapPin className="h-3 w-3" />
-                              <span className="truncate">{deal.business.name}</span>
-                            </div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <Badge variant="secondary">{deal.category}</Badge>
-                              {deal.business.postcode_area && (
-                                <Badge variant="outline">{deal.business.postcode_area}</Badge>
-                              )}
-                              {deal.distance_meters !== undefined && deal.distance_meters !== null && (
-                                <span className="text-xs text-muted-foreground">
-                                  {formatDistance(deal.distance_meters)}
-                                </span>
-                              )}
-                            </div>
-                          </CardContent>
-                        </Card>
-                      </Link>
-
-                      {/* Left/Right Arrows (only if multiple deals) */}
-                      {boostedDeals.length > 1 && (
-                        <>
-                          <Button
-                            variant="secondary"
-                            size="icon"
-                            className="absolute left-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-background/80 backdrop-blur-sm hover:bg-background shadow-md z-10"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              handlePrevDeal();
-                            }}
-                            aria-label="Previous deal"
-                          >
-                            <ChevronLeft className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="secondary"
-                            size="icon"
-                            className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-background/80 backdrop-blur-sm hover:bg-background shadow-md z-10"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              handleNextDeal();
-                            }}
-                            aria-label="Next deal"
-                          >
-                            <ChevronRight className="h-4 w-4" />
-                          </Button>
-                        </>
-                      )}
-                    </div>
-
-                    {/* Pagination Dots */}
-                    {boostedDeals.length > 1 && (
-                      <div className="flex items-center justify-center gap-2 mt-4">
-                        {boostedDeals.map((_, index) => (
-                          <button
-                            key={index}
-                            onClick={() => setActiveBoostIndex(index)}
-                            className={`h-2 rounded-full transition-all ${
-                              index === safeIndex 
-                                ? 'w-6 bg-primary' 
-                                : 'w-2 bg-muted-foreground/30 hover:bg-muted-foreground/50'
-                            }`}
-                            aria-label={`Go to featured deal ${index + 1}`}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </>
-                );
-              })()
-            ) : (
-              /* DESKTOP: Stacked list of boosted cards */
-              <div className="space-y-4">
+            {/* Unified Carousel for both Mobile and Desktop */}
+            <Carousel
+              opts={{ loop: true }}
+              plugins={[
+                Autoplay({
+                  delay: 5000,
+                }),
+              ]}
+              setApi={setCarouselApi}
+              className="w-full"
+            >
+              <CarouselContent>
                 {boostedDeals.map((deal) => {
                   const isBoosted = deal.is_boosted && (!deal.boost_expires_at || new Date(deal.boost_expires_at) > new Date());
 
                   return (
-                    <Link to={`/student/deals/${deal.id}`} key={deal.id} className="block">
-                      <Card className="transition-all hover:shadow-lg cursor-pointer overflow-hidden">
-                        <div className="flex flex-col sm:flex-row">
+                    <CarouselItem key={deal.id}>
+                      <Link to={`/student/deals/${deal.id}`} className="block">
+                        <div className="rounded-xl overflow-hidden bg-background shadow-sm hover:shadow-md transition-shadow">
                           {deal.image_url && (
-                            <div className="sm:w-80 aspect-video overflow-hidden bg-muted flex-shrink-0">
+                            <div className="relative aspect-[16/9] sm:aspect-[21/9] overflow-hidden bg-muted">
                               <img
                                 src={deal.image_url}
                                 alt={deal.image_alt || deal.title}
@@ -672,57 +583,78 @@ export default function StudentHome() {
                                   e.currentTarget.style.display = 'none';
                                 }}
                               />
-                            </div>
-                          )}
-                          <div className="flex-1">
-                            <CardHeader className="pb-3">
-                              <div className="flex items-center gap-2 mb-2">
-                                {isBoosted && (
-                                  <Badge className="bg-primary">
-                                    <Sparkles className="h-3 w-3 mr-1" />
-                                    Boosted
-                                  </Badge>
-                                )}
-                                {(deal.discount_percent || deal.discount_amount) && (
-                                  <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">
+                              <div className="absolute top-3 left-3 sm:top-4 sm:left-4">
+                                <Badge className="bg-primary text-primary-foreground">
+                                  <Sparkles className="h-3 w-3 mr-1" />
+                                  Featured
+                                </Badge>
+                              </div>
+                              {(deal.discount_percent || deal.discount_amount) && (
+                                <div className="absolute top-3 right-3 sm:top-4 sm:right-4">
+                                  <Badge variant="secondary" className="bg-background/90 backdrop-blur-sm">
                                     {deal.discount_amount 
                                       ? `£${deal.discount_amount} OFF` 
                                       : `${deal.discount_percent}% OFF`}
                                   </Badge>
-                                )}
-                              </div>
-                              <CardTitle className="text-lg line-clamp-2">{deal.title}</CardTitle>
-                              {deal.description && (
-                                <CardDescription className="line-clamp-2">
-                                  {deal.description}
-                                </CardDescription>
+                                </div>
                               )}
-                            </CardHeader>
-                            <CardContent>
-                              <div className="flex items-center gap-1 text-sm text-muted-foreground mb-2">
-                                <MapPin className="h-3 w-3" />
-                                <span className="truncate">{deal.business.name}</span>
-                              </div>
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <Badge variant="secondary">{deal.category}</Badge>
-                                {deal.business.postcode_area && (
-                                  <Badge variant="outline">{deal.business.postcode_area}</Badge>
-                                )}
-                                {deal.distance_meters !== undefined && deal.distance_meters !== null && (
-                                  <span className="text-xs text-muted-foreground">
-                                    {formatDistance(deal.distance_meters)}
-                                  </span>
-                                )}
-                              </div>
-                            </CardContent>
+                            </div>
+                          )}
+                          <div className="p-4 sm:p-6">
+                            <div className="flex items-start gap-3 sm:gap-4">
+                              {deal.business?.name && (
+                                <div className="flex-1 min-w-0">
+                                  <h3 className="font-bold text-lg sm:text-xl line-clamp-1">
+                                    {deal.business.name}
+                                  </h3>
+                                  <p className="text-sm sm:text-base text-muted-foreground line-clamp-2 mt-1">
+                                    {deal.title}
+                                  </p>
+                                  <div className="flex items-center gap-2 sm:gap-3 mt-3 flex-wrap">
+                                    <Badge variant="secondary">{deal.category}</Badge>
+                                    {deal.business.postcode_area && (
+                                      <span className="text-xs sm:text-sm text-muted-foreground flex items-center gap-1">
+                                        <MapPin className="h-3 w-3" />
+                                        {deal.business.postcode_area}
+                                      </span>
+                                    )}
+                                    {deal.distance_meters !== undefined && deal.distance_meters !== null && (
+                                      <span className="text-xs sm:text-sm text-muted-foreground">
+                                        {formatDistance(deal.distance_meters)}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
                           </div>
                         </div>
-                      </Card>
-                    </Link>
+                      </Link>
+                    </CarouselItem>
                   );
                 })}
-              </div>
-            )}
+              </CarouselContent>
+              <CarouselPrevious className="left-2 sm:left-4" />
+              <CarouselNext className="right-2 sm:right-4" />
+              
+              {/* Pagination Dots */}
+              {boostedDeals.length > 1 && (
+                <div className="flex justify-center gap-2 mt-4">
+                  {boostedDeals.map((_, index) => (
+                    <button
+                      key={index}
+                      className={`h-2 rounded-full transition-all ${
+                        index === currentSlide
+                          ? "w-6 sm:w-8 bg-primary"
+                          : "w-2 bg-muted-foreground/30 hover:bg-muted-foreground/50"
+                      }`}
+                      onClick={() => carouselApi?.scrollTo(index)}
+                      aria-label={`Go to slide ${index + 1}`}
+                    />
+                  ))}
+                </div>
+              )}
+            </Carousel>
           </div>
         )}
 
@@ -774,10 +706,10 @@ export default function StudentHome() {
                         <Link 
                           to={`/student/deals/${deal.id}`} 
                           key={deal.id} 
-                          className="flex-shrink-0 w-[210px] snap-start"
+                          className="flex-shrink-0 w-[240px] snap-start"
                         >
-                          <Card className="transition-all hover:shadow-lg cursor-pointer h-full overflow-hidden flex flex-col">
-                            {/* Fixed aspect ratio image area - always shown */}
+                          <div className="rounded-lg overflow-hidden bg-background shadow-sm hover:shadow-md transition-shadow h-full flex flex-col">
+                            {/* Image area - 16:9 aspect ratio */}
                             <div className="aspect-[16/9] w-full overflow-hidden bg-muted relative">
                               {deal.image_url ? (
                                 <img
@@ -793,28 +725,31 @@ export default function StudentHome() {
                                   <ShoppingBag className="h-12 w-12 text-muted-foreground/30" />
                                 </div>
                               )}
-                            </div>
-                            <CardHeader className="pb-3 flex-1">
-                              <div className="flex items-center gap-2 mb-2 min-h-[24px]">
-                                {(deal.discount_percent || deal.discount_amount) && (
-                                  <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 text-xs">
+                              {(deal.discount_percent || deal.discount_amount) && (
+                                <div className="absolute top-2 right-2">
+                                  <Badge variant="secondary" className="bg-background/90 backdrop-blur-sm text-xs">
                                     {deal.discount_amount 
                                       ? `£${deal.discount_amount} OFF` 
                                       : `${deal.discount_percent}% OFF`}
                                   </Badge>
-                                )}
-                              </div>
-                              <CardTitle className="text-base line-clamp-2 min-h-[2.5rem]">{deal.title}</CardTitle>
-                            </CardHeader>
-                            <CardContent className="pt-0">
-                              <div className="flex items-center gap-1 text-sm text-muted-foreground mb-2">
-                                <MapPin className="h-3 w-3 flex-shrink-0" />
-                                <span className="truncate">{deal.business.name}</span>
-                              </div>
-                              <div className="flex items-center gap-2">
+                                </div>
+                              )}
+                            </div>
+                            
+                            {/* Info section below image */}
+                            <div className="p-3 flex-1 flex flex-col">
+                              <h3 className="font-semibold text-sm line-clamp-1 mb-0.5">
+                                {deal.business.name}
+                              </h3>
+                              <p className="text-xs text-muted-foreground line-clamp-2 mb-2 flex-1">
+                                {deal.title}
+                              </p>
+                              <div className="flex items-center gap-2 flex-wrap">
                                 <Badge variant="secondary" className="text-xs">{deal.category}</Badge>
                                 {deal.business.postcode_area && (
-                                  <Badge variant="outline" className="text-xs">{deal.business.postcode_area}</Badge>
+                                  <span className="text-xs text-muted-foreground">
+                                    {deal.business.postcode_area}
+                                  </span>
                                 )}
                               </div>
                               {deal.distance_meters !== undefined && deal.distance_meters !== null && (
@@ -822,8 +757,8 @@ export default function StudentHome() {
                                   {formatDistance(deal.distance_meters)}
                                 </div>
                               )}
-                            </CardContent>
-                          </Card>
+                            </div>
+                          </div>
                         </Link>
                       ))}
                     </div>
