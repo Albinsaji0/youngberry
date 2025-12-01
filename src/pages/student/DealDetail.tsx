@@ -738,21 +738,6 @@ export default function DealDetail() {
         </div>
       </div>
 
-      {/* Deal Image (if different from hero) */}
-      {deal.deal_image_url && deal.deal_image_url !== heroImage && (
-        <div className="max-w-2xl mx-auto px-4 pt-6">
-          <Card>
-            <CardContent className="p-0">
-              <img
-                src={deal.deal_image_url}
-                alt={deal.title}
-                className="w-full aspect-video object-cover rounded-lg"
-              />
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
       {/* Content */}
       <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
         {/* Business Info */}
@@ -807,6 +792,17 @@ export default function DealDetail() {
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
+            {/* Deal Image Inside Card */}
+            {deal.deal_image_url && (
+              <div className="mb-4 -mx-6 -mt-2">
+                <img
+                  src={deal.deal_image_url}
+                  alt={deal.title}
+                  className="w-full aspect-video object-cover rounded-t-lg"
+                />
+              </div>
+            )}
+            
             <div>
               {(deal.discount_percent || deal.discount_amount) && (
                 <Badge variant="secondary" className="mb-3 bg-primary/10 text-primary border-primary/20 text-lg px-3 py-1">
