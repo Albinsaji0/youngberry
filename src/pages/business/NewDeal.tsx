@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { ImagePlus, X, Sparkles, Loader2 } from "lucide-react";
+import { ImagePlus, X, Sparkles, Loader2, ArrowLeft } from "lucide-react";
 
 export default function NewDeal() {
   const [title, setTitle] = useState("");
@@ -36,9 +36,34 @@ export default function NewDeal() {
   const [averageOrderValue, setAverageOrderValue] = useState("");
   const [fulfilmentType, setFulfilmentType] = useState("pickup");
   const [deliveryUrl, setDeliveryUrl] = useState("");
+  const [boostCredits, setBoostCredits] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
+
+  // Load business boost credits on mount
+  useEffect(() => {
+    const loadBusinessCredits = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+
+        const { data: businessData } = await supabase
+          .from("business")
+          .select("boost_credits")
+          .eq("owner_user_id", user.id)
+          .maybeSingle();
+
+        if (businessData) {
+          setBoostCredits(businessData.boost_credits || 0);
+        }
+      } catch (error) {
+        console.error("Error loading boost credits:", error);
+      }
+    };
+
+    loadBusinessCredits();
+  }, []);
 
   const categories = ["Food", "Entertainment", "Groceries", "Hair & Beauty", "Tech", "Travel"];
   const daysOfWeekOptions = [
@@ -227,12 +252,49 @@ export default function NewDeal() {
         return;
       }
 
+      // Handle boost logic
+      let boostExpiresAt: string | null = null;
+      
+      if (isBoosted) {
+        // Check if business has boost credits
+        const { data: businessBoostData, error: boostCheckError } = await supabase
+          .from("business")
+          .select("boost_credits")
+          .eq("id", businessData.id)
+          .single();
+
+        if (boostCheckError) throw boostCheckError;
+
+        if (!businessBoostData || businessBoostData.boost_credits <= 0) {
+          toast({
+            variant: "destructive",
+            title: "No Boost credits available",
+            description: "Please purchase Boost credits first to create a boosted deal.",
+          });
+          setLoading(false);
+          return;
+        }
+
+        // Un-boost any other deals from this business
+        await supabase
+          .from("deal")
+          .update({ is_boosted: false, boost_expires_at: null })
+          .eq("business_id", businessData.id)
+          .eq("is_boosted", true);
+
+        // Set boost expiry to 24 hours from now
+        const expiresAt = new Date();
+        expiresAt.setHours(expiresAt.getHours() + 24);
+        boostExpiresAt = expiresAt.toISOString();
+      }
+
       const { data, error } = await supabase.from("deal").insert({
         business_id: businessData.id,
         title,
         description,
         category,
         is_boosted: isBoosted,
+        boost_expires_at: boostExpiresAt,
         deal_image_url: imageUrl,
         image_alt: imageAlt || null,
         start_date: startDate || null,
@@ -249,6 +311,42 @@ export default function NewDeal() {
 
       if (error) throw error;
 
+      // If boosted, decrement credits and create transaction
+      if (isBoosted && data) {
+        // Get current credits to decrement
+        const { data: businessBoostData } = await supabase
+          .from("business")
+          .select("boost_credits")
+          .eq("id", businessData.id)
+          .single();
+
+        if (businessBoostData) {
+          // Decrement credits
+          const { error: updateCreditsError } = await supabase
+            .from("business")
+            .update({ boost_credits: businessBoostData.boost_credits - 1 })
+            .eq("id", businessData.id);
+
+          if (updateCreditsError) {
+            console.error("Error updating boost credits:", updateCreditsError);
+          }
+        }
+
+        // Create boost transaction
+        const { error: transactionError } = await supabase
+          .from("boost_transaction")
+          .insert({
+            business_id: businessData.id,
+            type: "spend",
+            credits: -1,
+            related_deal_id: data.id,
+          });
+
+        if (transactionError) {
+          console.error("Error creating boost transaction:", transactionError);
+        }
+      }
+
       // Track event
       import("@/lib/eventTracking").then(({ trackEvent }) => {
         trackEvent({
@@ -260,16 +358,20 @@ export default function NewDeal() {
       });
 
       toast({ 
-        title: "Deal created successfully!",
-        description: "Your deal is now live and visible to students"
+        title: "Deal created and now live",
+        description: isBoosted ? "Your boosted deal is featured to students for 24 hours" : "Your deal is now visible to students"
       });
-      navigate("/business/dashboard");
+      
+      // Short delay before navigating to show the toast
+      setTimeout(() => {
+        navigate("/business/dashboard");
+      }, 500);
     } catch (error: any) {
       console.error("Error creating deal:", error);
       toast({
         variant: "destructive",
         title: "Failed to create deal",
-        description: error.message || "Please try again"
+        description: error.message || "Please try again."
       });
     } finally {
       setLoading(false);
@@ -277,8 +379,15 @@ export default function NewDeal() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-2xl mx-auto px-4 py-6">
+    <div className="min-h-screen bg-background pb-6">
+      <div className="max-w-3xl mx-auto px-4 py-6">
+        <div className="mb-6">
+          <Button variant="ghost" onClick={() => navigate("/business/dashboard")} className="mb-4">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Dashboard
+          </Button>
+        </div>
+        
         <Card>
           <CardHeader>
             <CardTitle>Create New Deal</CardTitle>
@@ -635,18 +744,27 @@ export default function NewDeal() {
                 </CardContent>
               </Card>
 
-              <div className="flex items-center space-x-2">
-                <Checkbox
-                  id="boosted"
-                  checked={isBoosted}
-                  onCheckedChange={(checked) => setIsBoosted(checked as boolean)}
-                />
-                <Label htmlFor="boosted" className="cursor-pointer">
-                  Boosted (featured placement)
-                </Label>
+              <div className="space-y-4 pt-4 border-t">
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="boosted"
+                    checked={isBoosted}
+                    onCheckedChange={(checked) => setIsBoosted(checked as boolean)}
+                  />
+                  <div className="flex-1">
+                    <Label htmlFor="boosted" className="cursor-pointer font-medium">
+                      Boost this deal (featured placement)
+                    </Label>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Uses 1 Boost credit. Deal will be featured to students for 24 hours. 
+                      {boostCredits > 0 ? ` You have ${boostCredits} credit${boostCredits !== 1 ? 's' : ''} available.` : ' No credits available - purchase in Boosts tab.'}
+                    </p>
+                  </div>
+                </div>
               </div>
-              <div className="flex gap-3">
-                <Button type="submit" disabled={loading}>
+              
+              <div className="flex gap-3 pt-4">
+                <Button type="submit" disabled={loading} className="flex-1">
                   {loading ? "Creating..." : "Create Deal"}
                 </Button>
                 <Button type="button" variant="outline" onClick={() => navigate("/business/dashboard")}>
