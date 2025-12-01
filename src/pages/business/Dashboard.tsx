@@ -446,7 +446,7 @@ export default function BusinessDashboard() {
               <p className="text-muted-foreground mb-4">
                 You don't have a live deal yet. Create one to start attracting students.
               </p>
-              <Button onClick={() => navigate("/business/new-deal")}>
+              <Button onClick={() => navigate("/business/deals/new")}>
                 Create Deal
               </Button>
             </div>
