@@ -197,22 +197,17 @@ export default function BusinessDashboard() {
     if (!dealToDelete) return;
 
     try {
-      // Soft delete: update status to expired and clear boost if active
+      // Hard delete: permanently remove the deal from the database
       const { error } = await supabase
         .from("deal")
-        .update({
-          status: "expired",
-          is_boosted: false,
-          boost_expires_at: new Date().toISOString()
-        })
+        .delete()
         .eq("id", dealToDelete)
         .eq("business_id", business.id);
 
       if (error) throw error;
 
       toast({
-        title: "Deal deleted",
-        description: "Students can no longer see this deal."
+        title: "Deal deleted successfully",
       });
 
       setDealToDelete(null);
@@ -640,14 +635,14 @@ export default function BusinessDashboard() {
       <AlertDialog open={!!dealToDelete} onOpenChange={(open) => !open && setDealToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this deal?</AlertDialogTitle>
+            <AlertDialogTitle>Delete this deal permanently?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will stop students from seeing this deal. You'll still see it in your past deals history.
+              This will remove the deal from Youngberry completely. Students and you will no longer see it. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteDeal}>Delete deal</AlertDialogAction>
+            <AlertDialogAction onClick={handleDeleteDeal}>Delete permanently</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
