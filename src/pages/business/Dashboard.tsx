@@ -258,6 +258,14 @@ export default function BusinessDashboard() {
         return;
       }
 
+      // Un-boost any other deals from this business first
+      await supabase
+        .from("deal")
+        .update({ is_boosted: false, boost_expires_at: null })
+        .eq("business_id", business.id)
+        .eq("is_boosted", true)
+        .neq("id", dealId);
+
       // Activate boost: set expires_at to 24 hours from now
       const boostExpiresAt = new Date();
       boostExpiresAt.setHours(boostExpiresAt.getHours() + 24);
@@ -294,7 +302,7 @@ export default function BusinessDashboard() {
 
       toast({
         title: "Boost activated for 24 hours",
-        description: "Your deal will be featured to students.",
+        description: "Your deal is now featured to students.",
       });
 
       await loadDeals();
@@ -323,8 +331,18 @@ export default function BusinessDashboard() {
     const hours = Math.floor(diffMs / (1000 * 60 * 60));
     const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
 
+    // Format expiry date for testing
+    const expiryDateStr = expiresAt.toLocaleString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
     return {
       text: `Boosted • ${hours}h ${minutes}m left`,
+      fullText: `Boost ends at ${expiryDateStr} (in ${hours}h ${minutes}m)`,
       variant: "default" as const,
     };
   };
@@ -394,6 +412,27 @@ export default function BusinessDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Live Boost Status Card */}
+      {activeDeal && activeDeal.is_boosted && activeDeal.boost_expires_at && new Date(activeDeal.boost_expires_at) > new Date() && (
+        <Card className="border-primary/50 bg-gradient-to-br from-primary/5 to-background">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Zap className="h-5 w-5 text-primary" />
+              Live Boost
+            </CardTitle>
+            <CardDescription>Your deal is currently featured to students</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              <p className="font-medium">{activeDeal.title}</p>
+              <p className="text-sm text-muted-foreground">
+                {getBoostStatus(activeDeal)?.fullText || getBoostStatus(activeDeal)?.text}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Current Live Deal Section */}
       <Card>
