@@ -109,6 +109,14 @@ export function BusinessLayout() {
     ];
   }, []);
 
+  // Desktop navigation items (all sections combined)
+  const desktopNavItems = useMemo(() => {
+    return [
+      ...bottomTabItems,
+      ...navItems
+    ];
+  }, [bottomTabItems, navItems]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-background">
@@ -237,7 +245,7 @@ export function BusinessLayout() {
       <nav className="hidden md:block border-b bg-card">
         <div className="container mx-auto px-4">
           <div className="flex gap-1 overflow-x-auto">
-            {navItems.map((item) => {
+            {desktopNavItems.map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.path;
               
