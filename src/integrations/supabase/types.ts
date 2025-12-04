@@ -915,27 +915,36 @@ export type Database = {
       }
       redemption: {
         Row: {
+          bill_amount: number | null
           business_id: string
+          channel: string | null
           created_at: string
           deal_id: string
+          discount_amount: number | null
           id: string
           last_action_at: string | null
           redeemed_at: string
           student_user_id: string
         }
         Insert: {
+          bill_amount?: number | null
           business_id: string
+          channel?: string | null
           created_at?: string
           deal_id: string
+          discount_amount?: number | null
           id?: string
           last_action_at?: string | null
           redeemed_at?: string
           student_user_id: string
         }
         Update: {
+          bill_amount?: number | null
           business_id?: string
+          channel?: string | null
           created_at?: string
           deal_id?: string
+          discount_amount?: number | null
           id?: string
           last_action_at?: string | null
           redeemed_at?: string
