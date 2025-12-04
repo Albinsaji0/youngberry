@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { Ticket, MapPin, Award, Gift } from "lucide-react";
+import { createRedemption } from "@/lib/redemption";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -126,13 +127,17 @@ export default function CustomerHome() {
     }
 
     try {
-      const { error } = await supabase.from("redemption").insert({
-        business_id: businessId,
-        deal_id: dealId,
-        student_user_id: user.id,
+      const result = await createRedemption({
+        dealId: dealId,
+        businessId: businessId,
+        channel: 'manual',
+        billAmount: null,
+        discountAmount: null,
       });
 
-      if (error) throw error;
+      if (!result.success) {
+        return;
+      }
 
       toast({
         title: "Stamp added!",
