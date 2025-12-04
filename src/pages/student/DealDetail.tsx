@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check, Heart, Clock, ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Flag, UtensilsCrossed, ChevronDown, ExternalLink, Truck, Package, Gift } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { createRedemption } from "@/lib/redemption";
 
 interface Deal {
   id: string;
@@ -519,21 +520,9 @@ export default function DealDetail() {
 
     setIsRedeeming(true);
     try {
-      // Get current user
-      const { data: { user }, error: userError } = await supabase.auth.getUser();
-      
-      if (userError || !user) {
-        toast({
-          title: "Not signed in",
-          description: "Please log in again to redeem this offer.",
-          variant: "destructive",
-        });
-        return;
-      }
-
       // Get business_id from deal
       const businessId = deal?.business?.id;
-      if (!businessId) {
+      if (!businessId || !deal) {
         toast({
           title: "Error",
           description: "Business information not available.",
@@ -542,22 +531,16 @@ export default function DealDetail() {
         return;
       }
 
-      // Insert redemption
-      const { error: redemptionError } = await supabase
-        .from("redemption")
-        .insert({
-          deal_id: deal.id,
-          business_id: businessId,
-          student_user_id: user.id,
-        });
+      // Use unified redemption helper with 'manual' channel
+      const result = await createRedemption({
+        dealId: deal.id,
+        businessId,
+        channel: 'manual',
+        billAmount: null,
+        discountAmount: null,
+      });
 
-      if (redemptionError) {
-        console.error("Redemption error:", redemptionError);
-        toast({
-          title: "Could not redeem this offer",
-          description: redemptionError.message || "Please try again.",
-          variant: "destructive",
-        });
+      if (!result.success) {
         return;
       }
 
@@ -568,13 +551,6 @@ export default function DealDetail() {
       toast({
         title: "Offer redeemed",
         description: "This redemption has been logged for testing. You can now check your stats and merchant ROI.",
-      });
-    } catch (error) {
-      console.error("Unexpected error during redemption:", error);
-      toast({
-        title: "Error",
-        description: "An unexpected error occurred.",
-        variant: "destructive",
       });
     } finally {
       setIsRedeeming(false);
