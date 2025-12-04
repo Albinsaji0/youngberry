@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { Ticket, MapPin, Award, Gift } from "lucide-react";
-import { createRedemption } from "@/lib/redemption";
+import { createRedemption, claimReward } from "@/lib/redemption";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -49,12 +49,12 @@ export default function CustomerHome() {
       
       setUser(user);
 
-      // Get loyalty progress with business details
-      const { data: loyaltyData, error: loyaltyError } = await supabase
-        .from("loyalty_progress")
+      // Get stamp wallets with business details
+      const { data: walletData, error: walletError } = await supabase
+        .from("stamp_wallet")
         .select(`
           business_id,
-          stamps_count,
+          stamps_earned,
           business:business_id (
             name,
             postcode_area,
@@ -63,16 +63,16 @@ export default function CustomerHome() {
             loyalty_reward_description
           )
         `)
-        .eq("student_user_id", user.id);
+        .eq("user_id", user.id);
 
-      if (loyaltyError) throw loyaltyError;
+      if (walletError) throw walletError;
 
       // Get first deal for each business (for test stamp functionality)
-      const businessIds = loyaltyData?.map((l: any) => l.business_id) || [];
+      const businessIds = walletData?.map((l: any) => l.business_id) || [];
       const { data: dealsData } = await supabase
         .from("deal")
         .select("id, business_id")
-        .in("business_id", businessIds);
+        .in("business_id", businessIds.length > 0 ? businessIds : ['no-match']);
 
       const firstDealMap = new Map();
       dealsData?.forEach((deal: any) => {
@@ -81,11 +81,11 @@ export default function CustomerHome() {
         }
       });
 
-      const cards: LoyaltyCard[] = loyaltyData?.map((item: any) => ({
+      const cards: LoyaltyCard[] = walletData?.map((item: any) => ({
         business_id: item.business_id,
         business_name: item.business?.name || "Unknown Business",
         business_area: `${item.business?.city || ""} ${item.business?.postcode_area || ""}`.trim() || "Unknown Area",
-        stamps_count: item.stamps_count,
+        stamps_count: item.stamps_earned,
         stamps_required: item.business?.loyalty_stamps_required || 10,
         reward_description: item.business?.loyalty_reward_description,
         first_deal_id: firstDealMap.get(item.business_id) || null,
@@ -166,11 +166,11 @@ export default function CustomerHome() {
 
     setRedeeming(true);
     try {
-      const { data, error } = await supabase.rpc("redeem_loyalty_reward", {
-        p_business_id: selectedCard.business_id,
-      });
+      const result = await claimReward(selectedCard.business_id, selectedCard.stamps_required);
 
-      if (error) throw error;
+      if (!result.success) {
+        throw new Error(result.error || "Failed to claim reward");
+      }
 
       toast({
         title: "Reward collected!",

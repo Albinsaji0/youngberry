@@ -22,7 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check, Heart, Clock, ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Flag, UtensilsCrossed, ChevronDown, ExternalLink, Truck, Package, Gift } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { createRedemption } from "@/lib/redemption";
+import { createRedemption, claimReward } from "@/lib/redemption";
 
 interface Deal {
   id: string;
@@ -227,16 +227,16 @@ export default function DealDetail() {
       setLoyaltyRewardDescription(deal.business.loyalty_reward_description);
 
       if (deal.business.loyalty_enabled) {
-        // Get user's progress
-        const { data: progressData, error: progressError } = await supabase
-          .from("loyalty_progress")
-          .select("stamps_count")
+        // Get user's stamp wallet
+        const { data: walletData, error: walletError } = await supabase
+          .from("stamp_wallet")
+          .select("stamps_earned")
           .eq("business_id", deal.business.id)
-          .eq("student_user_id", user.id)
+          .eq("user_id", user.id)
           .maybeSingle();
 
-        if (progressError && progressError.code !== 'PGRST116') throw progressError;
-        setLoyaltyProgress(progressData?.stamps_count || 0);
+        if (walletError && walletError.code !== 'PGRST116') throw walletError;
+        setLoyaltyProgress(walletData?.stamps_earned || 0);
       }
     } catch (error) {
       console.error("Error loading loyalty:", error);
@@ -426,11 +426,11 @@ export default function DealDetail() {
 
     setCollectingReward(true);
     try {
-      const { data, error } = await supabase.rpc("redeem_loyalty_reward", {
-        p_business_id: deal.business.id,
-      });
+      const result = await claimReward(deal.business.id, loyaltyStampsRequired);
 
-      if (error) throw error;
+      if (!result.success) {
+        throw new Error(result.error || "Failed to claim reward");
+      }
 
       toast({
         title: "Reward collected!",

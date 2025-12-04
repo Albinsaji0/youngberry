@@ -970,6 +970,44 @@ export type Database = {
           },
         ]
       }
+      stamp_wallet: {
+        Row: {
+          business_id: string
+          created_at: string
+          id: string
+          last_redeemed_at: string | null
+          rewards_claimed: number
+          stamps_earned: number
+          user_id: string
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          id?: string
+          last_redeemed_at?: string | null
+          rewards_claimed?: number
+          stamps_earned?: number
+          user_id: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          id?: string
+          last_redeemed_at?: string | null
+          rewards_claimed?: number
+          stamps_earned?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stamp_wallet_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "business"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_preferences: {
         Row: {
           created_at: string | null

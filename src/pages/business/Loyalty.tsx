@@ -64,16 +64,16 @@ const Loyalty = () => {
       setRewardDescription(businessData.loyalty_reward_description || "");
       setMaxStampsPerDay(businessData.loyalty_max_stamps_per_day);
 
-      // Get stats
-      const { data: progressData, error: progressError } = await supabase
-        .from("loyalty_progress")
-        .select("stamps_count")
+      // Get stats from stamp_wallet
+      const { data: walletData, error: walletError } = await supabase
+        .from("stamp_wallet")
+        .select("stamps_earned")
         .eq("business_id", businessData.id);
 
-      if (progressError) throw progressError;
+      if (walletError) throw walletError;
 
-      const activeParticipants = progressData?.filter(p => p.stamps_count > 0).length || 0;
-      const totalStamps = progressData?.reduce((sum, p) => sum + p.stamps_count, 0) || 0;
+      const activeParticipants = walletData?.filter(w => w.stamps_earned > 0).length || 0;
+      const totalStamps = walletData?.reduce((sum, w) => sum + w.stamps_earned, 0) || 0;
 
       setStats({ active_participants: activeParticipants, total_stamps: totalStamps });
     } catch (error: any) {
