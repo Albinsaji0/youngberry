@@ -14,10 +14,11 @@ interface CreateRedemptionParams {
 interface CreateRedemptionResult {
   success: boolean;
   error?: string;
+  stampsEarned?: number;
 }
 
 /**
- * Creates a redemption record in the database.
+ * Creates a redemption record in the database and updates stamp_wallet if loyalty is enabled.
  * Use this helper for all redemption flows to ensure consistency.
  */
 export async function createRedemption({
@@ -62,7 +63,62 @@ export async function createRedemption({
       return { success: false, error: redemptionError.message };
     }
 
-    return { success: true };
+    // Handle loyalty stamps if enabled for this business
+    let stampsEarned = 0;
+    try {
+      // Get business loyalty settings
+      const { data: business, error: businessError } = await supabase
+        .from("business")
+        .select("loyalty_enabled, loyalty_stamps_per_visit")
+        .eq("id", businessId)
+        .single();
+
+      if (!businessError && business?.loyalty_enabled) {
+        const stampsToAdd = business.loyalty_stamps_per_visit || 1;
+
+        // Check if wallet exists
+        const { data: existingWallet } = await supabase
+          .from("stamp_wallet")
+          .select("id, stamps_earned")
+          .eq("business_id", businessId)
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (existingWallet) {
+          // Update existing wallet
+          const { error: updateError } = await supabase
+            .from("stamp_wallet")
+            .update({
+              stamps_earned: existingWallet.stamps_earned + stampsToAdd,
+              last_redeemed_at: new Date().toISOString(),
+            })
+            .eq("id", existingWallet.id);
+
+          if (!updateError) {
+            stampsEarned = stampsToAdd;
+          }
+        } else {
+          // Create new wallet
+          const { error: insertError } = await supabase
+            .from("stamp_wallet")
+            .insert({
+              business_id: businessId,
+              user_id: user.id,
+              stamps_earned: stampsToAdd,
+              last_redeemed_at: new Date().toISOString(),
+            });
+
+          if (!insertError) {
+            stampsEarned = stampsToAdd;
+          }
+        }
+      }
+    } catch (loyaltyError) {
+      // Don't fail the redemption if loyalty update fails
+      console.error("Loyalty stamp error (non-blocking):", loyaltyError);
+    }
+
+    return { success: true, stampsEarned };
   } catch (error: any) {
     console.error("Unexpected error during redemption:", error);
     toast({
@@ -72,4 +128,67 @@ export async function createRedemption({
     });
     return { success: false, error: error.message };
   }
+}
+
+/**
+ * Get stamp wallet for a user at a specific business
+ */
+export async function getStampWallet(businessId: string) {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data, error } = await supabase
+    .from("stamp_wallet")
+    .select("*")
+    .eq("business_id", businessId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Error fetching stamp wallet:", error);
+    return null;
+  }
+
+  return data;
+}
+
+/**
+ * Claim a reward from the stamp wallet
+ */
+export async function claimReward(businessId: string, stampsRequired: number): Promise<{ success: boolean; error?: string }> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return { success: false, error: "Not authenticated" };
+  }
+
+  // Get current wallet
+  const { data: wallet, error: walletError } = await supabase
+    .from("stamp_wallet")
+    .select("id, stamps_earned, rewards_claimed")
+    .eq("business_id", businessId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (walletError || !wallet) {
+    return { success: false, error: "No stamp wallet found" };
+  }
+
+  if (wallet.stamps_earned < stampsRequired) {
+    return { success: false, error: "Not enough stamps" };
+  }
+
+  // Update wallet: subtract stamps and increment rewards_claimed
+  const { error: updateError } = await supabase
+    .from("stamp_wallet")
+    .update({
+      stamps_earned: wallet.stamps_earned - stampsRequired,
+      rewards_claimed: wallet.rewards_claimed + 1,
+    })
+    .eq("id", wallet.id);
+
+  if (updateError) {
+    return { success: false, error: updateError.message };
+  }
+
+  return { success: true };
 }
