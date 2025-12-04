@@ -11,7 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { OpeningHoursEditor } from "@/components/business/OpeningHoursEditor";
-import { Loader2, Upload, CheckCircle, X, LogOut, FileText, Shield } from "lucide-react";
+import { Loader2, Upload, CheckCircle, X, LogOut, FileText, Shield, Gift } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 
 interface Business {
   id: string;
@@ -34,6 +35,10 @@ interface Business {
   avg_discount_percent: number | null;
   opening_hours: any;
   is_verified: boolean;
+  loyalty_enabled: boolean;
+  loyalty_stamps_required: number;
+  loyalty_stamps_per_visit: number;
+  loyalty_reward_description: string | null;
 }
 
 const CATEGORIES = [
@@ -232,7 +237,7 @@ export default function BusinessSettings() {
       const supportsOrders = business.category === "Food" || business.category === "Coffee";
       const supportsBookings = business.category === "Hair & Beauty";
 
-      const { error } = await supabase
+        const { error } = await supabase
         .from("business")
         .update({
           name: business.name,
@@ -255,6 +260,10 @@ export default function BusinessSettings() {
           avg_ticket_value: business.avg_ticket_value,
           avg_discount_percent: business.avg_discount_percent,
           opening_hours: business.opening_hours,
+          loyalty_enabled: business.loyalty_enabled,
+          loyalty_stamps_required: business.loyalty_stamps_required,
+          loyalty_stamps_per_visit: business.loyalty_stamps_per_visit,
+          loyalty_reward_description: business.loyalty_reward_description,
         })
         .eq("id", business.id);
 
@@ -741,6 +750,85 @@ export default function BusinessSettings() {
           value={business.opening_hours}
           onChange={(hours) => setBusiness({ ...business, opening_hours: hours })}
         />
+
+        {/* Loyalty / Stamps */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Gift className="h-5 w-5" />
+              Loyalty / Stamps
+            </CardTitle>
+            <CardDescription>
+              Reward returning customers with a stamp card program
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label htmlFor="loyalty-toggle">Enable Loyalty Program</Label>
+                <p className="text-sm text-muted-foreground">
+                  Students earn stamps when they redeem offers at your business
+                </p>
+              </div>
+              <Switch
+                id="loyalty-toggle"
+                checked={business.loyalty_enabled}
+                onCheckedChange={(checked) => setBusiness({ ...business, loyalty_enabled: checked })}
+              />
+            </div>
+
+            {business.loyalty_enabled && (
+              <div className="space-y-4 pt-4 border-t">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="stamps_target">Stamps to earn reward</Label>
+                    <Input
+                      id="stamps_target"
+                      type="number"
+                      min="1"
+                      value={business.loyalty_stamps_required}
+                      onChange={(e) => setBusiness({ 
+                        ...business, 
+                        loyalty_stamps_required: Math.max(1, parseInt(e.target.value) || 1) 
+                      })}
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Number of stamps needed to claim a reward
+                    </p>
+                  </div>
+                  <div>
+                    <Label htmlFor="stamps_per_visit">Stamps per visit</Label>
+                    <Input
+                      id="stamps_per_visit"
+                      type="number"
+                      min="1"
+                      value={business.loyalty_stamps_per_visit}
+                      onChange={(e) => setBusiness({ 
+                        ...business, 
+                        loyalty_stamps_per_visit: Math.max(1, parseInt(e.target.value) || 1) 
+                      })}
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Stamps earned each time a student redeems an offer
+                    </p>
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="reward_description">Reward description</Label>
+                  <Input
+                    id="reward_description"
+                    value={business.loyalty_reward_description || ""}
+                    onChange={(e) => setBusiness({ ...business, loyalty_reward_description: e.target.value || null })}
+                    placeholder="e.g. Free main course, £10 off your bill"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    What the student receives when they collect all stamps
+                  </p>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
         {/* ROI Metrics */}
         <Card>

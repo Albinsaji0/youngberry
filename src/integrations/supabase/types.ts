@@ -163,6 +163,7 @@ export type Database = {
           loyalty_enabled: boolean
           loyalty_max_stamps_per_day: number | null
           loyalty_reward_description: string | null
+          loyalty_stamps_per_visit: number
           loyalty_stamps_required: number
           main_image_url: string | null
           name: string
@@ -199,6 +200,7 @@ export type Database = {
           loyalty_enabled?: boolean
           loyalty_max_stamps_per_day?: number | null
           loyalty_reward_description?: string | null
+          loyalty_stamps_per_visit?: number
           loyalty_stamps_required?: number
           main_image_url?: string | null
           name: string
@@ -235,6 +237,7 @@ export type Database = {
           loyalty_enabled?: boolean
           loyalty_max_stamps_per_day?: number | null
           loyalty_reward_description?: string | null
+          loyalty_stamps_per_visit?: number
           loyalty_stamps_required?: number
           main_image_url?: string | null
           name?: string
