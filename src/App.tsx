@@ -40,6 +40,7 @@ import BusinessBookings from "./pages/business/Bookings";
 import BusinessTools from "./pages/business/Tools";
 import BusinessSupport from "./pages/business/Support";
 import BusinessRedemptions from "./pages/business/Redemptions";
+import BusinessDealHistory from "./pages/business/DealHistory";
 import AdminDashboard from "./pages/admin/Dashboard";
 import AdminBusinesses from "./pages/admin/Businesses";
 import NewBusiness from "./pages/admin/NewBusiness";
@@ -102,6 +103,8 @@ const App = () => (
           <Route path="/business" element={<ProtectedRoute allowedRoles={["business"]}><BusinessLayout /></ProtectedRoute>}>
             <Route path="dashboard" element={<BusinessDashboard />} />
             <Route path="deals/new" element={<NewDeal />} />
+            <Route path="deals/:id" element={<BusinessDealHistory />} />
+            <Route path="deals/:id/edit" element={<NewDeal />} />
             <Route path="menu" element={<BusinessMenu />} />
             <Route path="loyalty" element={<BusinessLoyalty />} />
             <Route path="orders" element={<BusinessOrders />} />

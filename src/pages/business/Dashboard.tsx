@@ -452,7 +452,10 @@ export default function BusinessDashboard() {
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="flex items-start justify-between">
+              <div 
+                className="flex items-start justify-between cursor-pointer hover:bg-muted/50 rounded-lg p-2 -m-2 transition-colors"
+                onClick={() => navigate(`/business/deals/${activeDeal.id}`)}
+              >
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-2">
                     <h3 className="text-lg font-semibold">{activeDeal.title}</h3>
@@ -476,7 +479,15 @@ export default function BusinessDashboard() {
                   </div>
                 </div>
               </div>
-              <div className="flex gap-2 flex-wrap">
+              <div className="flex gap-2 flex-wrap" onClick={(e) => e.stopPropagation()}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate(`/business/deals/${activeDeal.id}`)}
+                >
+                  <TrendingUp className="h-4 w-4 mr-1" />
+                  View History
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"
@@ -581,7 +592,11 @@ export default function BusinessDashboard() {
                     </TableHeader>
                     <TableBody>
                       {filteredDeals.filter(d => d.status !== "active").map((deal) => (
-                    <TableRow key={deal.id}>
+                    <TableRow 
+                      key={deal.id} 
+                      className="cursor-pointer hover:bg-muted/50"
+                      onClick={() => navigate(`/business/deals/${deal.id}`)}
+                    >
                       <TableCell>
                         <div>
                           <div className="font-medium">{deal.title}</div>
@@ -616,7 +631,7 @@ export default function BusinessDashboard() {
                       <TableCell>{deal.view_count}</TableCell>
                       <TableCell>{deal.redemption_count}</TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                           <Button
                             size="sm"
                             variant="ghost"
