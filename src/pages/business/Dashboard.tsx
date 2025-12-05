@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ProfileCompleteness } from "@/components/business/ProfileCompleteness";
 import { DashboardTips } from "@/components/business/DashboardTips";
 import { MonthlySummaryCard } from "@/components/business/MonthlySummaryCard";
-import { Target, TrendingUp, Zap, Edit, Pause, Play, Trash2, Eye, Percent } from "lucide-react";
+import { Target, TrendingUp, Zap, Edit, Pause, Play, Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -51,17 +51,9 @@ interface Deal {
   status: string;
   view_count: number;
   redemption_count: number;
-  boost_redemptions?: number;
 }
 
 interface DealWithRedemptions extends Deal {}
-
-// Helper to calculate conversion rate
-const getConversionRate = (views: number, redemptions: number): string | null => {
-  if (views === 0) return null;
-  const rate = (redemptions / views) * 100;
-  return rate.toFixed(1);
-};
 
 export default function BusinessDashboard() {
   const { business } = useOutletContext<{ business: Business }>();
@@ -131,26 +123,6 @@ export default function BusinessDashboard() {
               .from("deal")
               .update({ is_boosted: false })
               .eq("id", deal.id);
-          }
-        }
-
-        // Fetch boost period redemptions for deals that have been boosted
-        const boostedDeals = dealsWithCounts.filter(d => d.boost_expires_at);
-        if (boostedDeals.length > 0) {
-          for (const deal of boostedDeals) {
-            if (deal.boost_expires_at) {
-              const boostEnd = new Date(deal.boost_expires_at);
-              const boostStart = new Date(boostEnd.getTime() - 24 * 60 * 60 * 1000); // 24 hours before
-              
-              const { count } = await supabase
-                .from("redemption")
-                .select("*", { count: "exact", head: true })
-                .eq("deal_id", deal.id)
-                .gte("redeemed_at", boostStart.toISOString())
-                .lte("redeemed_at", boostEnd.toISOString());
-              
-              deal.boost_redemptions = count || 0;
-            }
           }
         }
 
@@ -485,54 +457,29 @@ export default function BusinessDashboard() {
           ) : (
             <div className="space-y-4">
               <div 
-                className="cursor-pointer hover:bg-muted/50 rounded-lg p-3 -m-2 transition-colors"
+                className="flex items-start justify-between cursor-pointer hover:bg-muted/50 rounded-lg p-2 -m-2 transition-colors"
                 onClick={() => navigate(`/business/deals/${activeDeal.id}`)}
               >
-                <div className="flex items-center gap-2 mb-2 flex-wrap">
-                  <h3 className="text-lg font-semibold">{activeDeal.title}</h3>
-                  <Badge variant="default">Live</Badge>
-                  {getBoostStatus(activeDeal) && (
-                    <Badge variant={getBoostStatus(activeDeal)!.variant} className="flex items-center gap-1">
-                      <Zap className="h-3 w-3" />
-                      {getBoostStatus(activeDeal)!.text}
-                    </Badge>
-                  )}
-                  {activeDeal.boost_redemptions !== undefined && activeDeal.boost_redemptions > 0 && (
-                    <Badge variant="outline" className="bg-primary/10">
-                      {activeDeal.boost_redemptions} during boost
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-sm text-muted-foreground mb-3">
-                  Category: {activeDeal.category}
-                </p>
-                
-                {/* Metrics Strip */}
-                <div className="grid grid-cols-3 gap-4 p-3 bg-muted/30 rounded-lg">
-                  <div className="text-center">
-                    <div className="flex items-center justify-center gap-1 text-muted-foreground mb-1">
-                      <Eye className="h-3.5 w-3.5" />
-                      <span className="text-xs">Views</span>
-                    </div>
-                    <p className="text-xl font-bold">{activeDeal.view_count}</p>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-2">
+                    <h3 className="text-lg font-semibold">{activeDeal.title}</h3>
+                    <Badge variant="default">Live</Badge>
+                    {getBoostStatus(activeDeal) && (
+                      <Badge variant={getBoostStatus(activeDeal)!.variant}>
+                        {getBoostStatus(activeDeal)!.text}
+                      </Badge>
+                    )}
                   </div>
-                  <div className="text-center">
-                    <div className="flex items-center justify-center gap-1 text-muted-foreground mb-1">
-                      <TrendingUp className="h-3.5 w-3.5" />
-                      <span className="text-xs">Redemptions</span>
-                    </div>
-                    <p className="text-xl font-bold">{activeDeal.redemption_count}</p>
-                  </div>
-                  <div className="text-center">
-                    <div className="flex items-center justify-center gap-1 text-muted-foreground mb-1">
-                      <Percent className="h-3.5 w-3.5" />
-                      <span className="text-xs">Conversion</span>
-                    </div>
-                    <p className="text-xl font-bold">
-                      {getConversionRate(activeDeal.view_count, activeDeal.redemption_count) 
-                        ? `${getConversionRate(activeDeal.view_count, activeDeal.redemption_count)}%` 
-                        : "—"}
-                    </p>
+                  <p className="text-sm text-muted-foreground mb-2">
+                    Category: {activeDeal.category}
+                  </p>
+                  <div className="flex gap-2 flex-wrap">
+                    {activeDeal.redemption_count > 0 && (
+                      <Badge variant="secondary">
+                        {activeDeal.redemption_count} redemption{activeDeal.redemption_count !== 1 ? "s" : ""}
+                      </Badge>
+                    )}
+                    <Badge variant="outline">{activeDeal.view_count} views</Badge>
                   </div>
                 </div>
               </div>
@@ -641,9 +588,9 @@ export default function BusinessDashboard() {
                       <TableRow>
                         <TableHead>Deal</TableHead>
                         <TableHead>Status</TableHead>
-                        <TableHead className="text-center">Views</TableHead>
-                        <TableHead className="text-center">Redemptions</TableHead>
-                        <TableHead className="text-center">Conversion</TableHead>
+                        <TableHead>Category</TableHead>
+                        <TableHead>Views</TableHead>
+                        <TableHead>Redemptions</TableHead>
                         <TableHead>Actions</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -657,26 +604,18 @@ export default function BusinessDashboard() {
                       <TableCell>
                         <div>
                           <div className="font-medium">{deal.title}</div>
-                          <div className="text-xs text-muted-foreground">{deal.category}</div>
-                          <div className="flex gap-1 mt-1 flex-wrap">
-                            {(() => {
-                              const status = getBoostStatus(deal);
-                              if (status) {
-                                return (
-                                  <Badge variant={status.variant} className="text-xs">
-                                    <Zap className="h-3 w-3 mr-1" />
-                                    {status.text}
-                                  </Badge>
-                                );
-                              }
-                              return null;
-                            })()}
-                            {deal.boost_redemptions !== undefined && deal.boost_redemptions > 0 && (
-                              <Badge variant="outline" className="text-xs bg-primary/10">
-                                {deal.boost_redemptions} during boost
-                              </Badge>
-                            )}
-                          </div>
+                          {(() => {
+                            const status = getBoostStatus(deal);
+                            if (status) {
+                              return (
+                                <Badge variant={status.variant} className="mt-1">
+                                  <Zap className="h-3 w-3 mr-1" />
+                                  {status.text}
+                                </Badge>
+                              );
+                            }
+                            return null;
+                          })()}
                         </div>
                       </TableCell>
                       <TableCell>
@@ -692,13 +631,9 @@ export default function BusinessDashboard() {
                           {deal.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-center font-medium">{deal.view_count}</TableCell>
-                      <TableCell className="text-center font-medium">{deal.redemption_count}</TableCell>
-                      <TableCell className="text-center font-medium">
-                        {getConversionRate(deal.view_count, deal.redemption_count) 
-                          ? `${getConversionRate(deal.view_count, deal.redemption_count)}%` 
-                          : "—"}
-                      </TableCell>
+                      <TableCell>{deal.category}</TableCell>
+                      <TableCell>{deal.view_count}</TableCell>
+                      <TableCell>{deal.redemption_count}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                           <Button

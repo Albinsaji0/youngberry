@@ -2,7 +2,7 @@ import { format } from "date-fns";
 import { useBusinessMonthlySummary } from "@/hooks/useBusinessMonthlySummary";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AlertCircle, Users, Receipt, PiggyBank, Percent, Tag } from "lucide-react";
+import { AlertCircle, Users, Receipt, PiggyBank, Percent, Tag, Stamp, Gift } from "lucide-react";
 
 interface MonthlySummaryCardProps {
   businessId: string;
@@ -86,13 +86,38 @@ export function MonthlySummaryCard({ businessId }: MonthlySummaryCardProps) {
       </Card>
 
       {/* Secondary KPI Mini-Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Active deals used */}
         <MiniCard
           icon={<Tag className="h-4 w-4" />}
           value={data.dealsUsedCount.toString()}
           caption="Deals redeemed this month"
         />
+
+        {/* Loyalty metrics - only show if available */}
+        {data.loyaltyCustomers !== null && (
+          <MiniCard
+            icon={<Users className="h-4 w-4" />}
+            value={data.loyaltyCustomers.toString()}
+            caption="Loyalty customers"
+          />
+        )}
+
+        {data.totalStamps !== null && (
+          <MiniCard
+            icon={<Stamp className="h-4 w-4" />}
+            value={data.totalStamps.toString()}
+            caption="Stamps issued"
+          />
+        )}
+
+        {data.rewardsUnlocked !== null && (
+          <MiniCard
+            icon={<Gift className="h-4 w-4" />}
+            value={data.rewardsUnlocked.toString()}
+            caption="Rewards claimed"
+          />
+        )}
       </div>
     </div>
   );

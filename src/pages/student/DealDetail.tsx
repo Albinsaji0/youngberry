@@ -21,9 +21,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, MapPin, Sparkles, QrCode, Copy, Check, Heart, Clock, ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Flag, UtensilsCrossed, ChevronDown, ExternalLink, Truck, Package, Ticket } from "lucide-react";
+import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check, Heart, Clock, ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Flag, UtensilsCrossed, ChevronDown, ExternalLink, Truck, Package, Gift } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { createRedemption } from "@/lib/redemption";
+import { createRedemption, claimReward } from "@/lib/redemption";
 
 interface Deal {
   id: string;
@@ -64,6 +64,9 @@ interface Deal {
     is_verified: boolean;
     main_image_url: string | null;
     gallery_image_urls: string[] | null;
+    loyalty_enabled: boolean;
+    loyalty_stamps_required: number;
+    loyalty_reward_description: string | null;
   };
 }
 
@@ -101,6 +104,13 @@ export default function DealDetail() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [loadingMenu, setLoadingMenu] = useState(false);
+  const [loyaltyEnabled, setLoyaltyEnabled] = useState(false);
+  const [loyaltyStampsRequired, setLoyaltyStampsRequired] = useState(10);
+  const [loyaltyRewardDescription, setLoyaltyRewardDescription] = useState<string | null>(null);
+  const [loyaltyProgress, setLoyaltyProgress] = useState(0);
+  const [loadingLoyalty, setLoadingLoyalty] = useState(false);
+  const [rewardDialogOpen, setRewardDialogOpen] = useState(false);
+  const [collectingReward, setCollectingReward] = useState(false);
   const [savingsDialogOpen, setSavingsDialogOpen] = useState(false);
   const [savingsBillAmount, setSavingsBillAmount] = useState("");
   const [isSavingSavings, setIsSavingSavings] = useState(false);
@@ -124,6 +134,12 @@ export default function DealDetail() {
     }
   }, [id]);
 
+  useEffect(() => {
+    if (deal?.business.id) {
+      loadLoyalty();
+    }
+  }, [deal?.business.id]);
+
   const fetchDeal = async () => {
     try {
       const { data, error } = await supabase
@@ -142,7 +158,10 @@ export default function DealDetail() {
             longitude,
             is_verified,
             main_image_url,
-            gallery_image_urls
+            gallery_image_urls,
+            loyalty_enabled,
+            loyalty_stamps_required,
+            loyalty_reward_description
           )
         `)
         .eq("id", id)
@@ -199,6 +218,38 @@ export default function DealDetail() {
       console.error("Error loading menu:", error);
     } finally {
       setLoadingMenu(false);
+    }
+  };
+
+  const loadLoyalty = async () => {
+    if (!deal?.business.id) return;
+    
+    setLoadingLoyalty(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      // Use data from the already-loaded business
+      setLoyaltyEnabled(deal.business.loyalty_enabled);
+      setLoyaltyStampsRequired(deal.business.loyalty_stamps_required);
+      setLoyaltyRewardDescription(deal.business.loyalty_reward_description);
+
+      if (deal.business.loyalty_enabled) {
+        // Get user's stamp wallet
+        const { data: walletData, error: walletError } = await supabase
+          .from("stamp_wallet")
+          .select("stamps_earned")
+          .eq("business_id", deal.business.id)
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (walletError && walletError.code !== 'PGRST116') throw walletError;
+        setLoyaltyProgress(walletData?.stamps_earned || 0);
+      }
+    } catch (error) {
+      console.error("Error loading loyalty:", error);
+    } finally {
+      setLoadingLoyalty(false);
     }
   };
 
@@ -371,6 +422,41 @@ export default function DealDetail() {
       });
     } finally {
       setIsSubmittingReport(false);
+    }
+  };
+
+  const handleCollectReward = () => {
+    setRewardDialogOpen(true);
+  };
+
+  const confirmCollectReward = async () => {
+    if (!deal?.business.id) return;
+
+    setCollectingReward(true);
+    try {
+      const result = await claimReward(deal.business.id, loyaltyStampsRequired);
+
+      if (!result.success) {
+        throw new Error(result.error || "Failed to claim reward");
+      }
+
+      toast({
+        title: "Reward collected!",
+        description: "Show this screen to staff to claim your reward.",
+      });
+
+      // Refresh loyalty data
+      await loadLoyalty();
+      setRewardDialogOpen(false);
+    } catch (error: any) {
+      console.error("Error collecting reward:", error);
+      toast({
+        variant: "destructive",
+        title: "Error collecting reward",
+        description: error.message || "Failed to collect reward. Please try again.",
+      });
+    } finally {
+      setCollectingReward(false);
     }
   };
 
@@ -899,6 +985,84 @@ export default function DealDetail() {
           </Card>
         ) : null}
 
+        {/* Loyalty Progress Card */}
+        {loyaltyEnabled && !loadingLoyalty && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Ticket className="h-5 w-5" />
+                Loyalty with {deal.business.name}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Stamps collected</p>
+                  <p className="text-3xl font-bold">
+                    {loyaltyProgress} / {loyaltyStampsRequired}
+                  </p>
+                </div>
+                {loyaltyStampsRequired <= 12 && (
+                  <div className="flex gap-1 flex-wrap">
+                    {Array.from({ length: loyaltyStampsRequired }).map((_, i) => (
+                      <div
+                        key={i}
+                        className={`w-8 h-8 rounded-full border-2 flex items-center justify-center ${
+                          i < loyaltyProgress
+                            ? 'bg-primary border-primary text-primary-foreground'
+                            : 'border-muted-foreground/20'
+                        }`}
+                      >
+                        {i < loyaltyProgress && (
+                          <Check className="h-4 w-4" />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {loyaltyStampsRequired > 12 && (
+                  <div className="w-full bg-muted rounded-full h-3 overflow-hidden">
+                    <div 
+                      className="bg-primary h-full transition-all duration-300"
+                      style={{ width: `${Math.min(100, (loyaltyProgress / loyaltyStampsRequired) * 100)}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+              {loyaltyRewardDescription && (
+                <div className="pt-3 border-t">
+                  <p className="text-sm font-medium mb-1">Reward:</p>
+                  <p className="text-sm text-muted-foreground">{loyaltyRewardDescription}</p>
+                </div>
+              )}
+
+              {loyaltyProgress < loyaltyStampsRequired && (
+                <p className="text-sm text-muted-foreground pt-3 border-t">
+                  You need {loyaltyStampsRequired - loyaltyProgress} more stamp{loyaltyStampsRequired - loyaltyProgress !== 1 ? 's' : ''} to get your reward.
+                </p>
+              )}
+
+              {loyaltyProgress >= loyaltyStampsRequired && (
+                <div className="pt-3 border-t">
+                  <Button
+                    className="w-full"
+                    onClick={handleCollectReward}
+                  >
+                    <Gift className="h-4 w-4 mr-2" />
+                    Collect your reward
+                  </Button>
+                </div>
+              )}
+
+              <div className="pt-3 border-t">
+                <p className="text-xs text-muted-foreground">
+                  Collect stamps by redeeming offers at this business
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Fine Print / Terms */}
         {deal.exclusions_text && (
           <Card>
@@ -1106,6 +1270,38 @@ export default function DealDetail() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Reward Collection Confirmation Dialog */}
+      <AlertDialog open={rewardDialogOpen} onOpenChange={setRewardDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Collect your reward at {deal?.business.name}?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="space-y-2">
+              <p>
+                You have <strong>{loyaltyProgress} / {loyaltyStampsRequired}</strong> stamps.
+              </p>
+              {loyaltyRewardDescription && (
+                <p className="flex items-center gap-2">
+                  <Ticket className="h-4 w-4" />
+                  <strong>Reward:</strong> {loyaltyRewardDescription}
+                </p>
+              )}
+              <p className="text-sm">
+                Once you collect this reward, your stamp count will be reduced by {loyaltyStampsRequired}. 
+                Show this screen to staff to claim it.
+              </p>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={collectingReward}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmCollectReward} disabled={collectingReward}>
+              {collectingReward ? "Collecting..." : "Confirm and collect"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Savings Tracking Dialog */}
       <Dialog open={savingsDialogOpen} onOpenChange={setSavingsDialogOpen}>

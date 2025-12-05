@@ -12,6 +12,9 @@ interface MonthlySummaryData {
   totalMerchantDiscount: number;
   totalOriginalValue: number;
   effectiveDiscountRate: number | null;
+  loyaltyCustomers: number | null;
+  totalStamps: number | null;
+  rewardsUnlocked: number | null;
 }
 
 interface UseBusinessMonthlySummaryResult {
@@ -80,6 +83,27 @@ export function useBusinessMonthlySummary(businessId: string): UseBusinessMonthl
           ? totalMerchantDiscount / totalOriginalValue
           : null;
 
+        // Fetch loyalty metrics from stamp_wallet table
+        let loyaltyCustomers: number | null = null;
+        let totalStamps: number | null = null;
+        let rewardsUnlocked: number | null = null;
+
+        const { data: stampWallets, error: stampError } = await supabase
+          .from('stamp_wallet')
+          .select('user_id, stamps_earned, rewards_claimed')
+          .eq('business_id', businessId);
+
+        if (stampError) {
+          console.error('Error fetching stamp wallets:', stampError);
+          // Don't throw - just log and continue with null loyalty metrics
+        } else if (stampWallets) {
+          loyaltyCustomers = new Set(
+            stampWallets.filter(w => w.stamps_earned > 0).map(w => w.user_id)
+          ).size;
+          totalStamps = stampWallets.reduce((sum, w) => sum + (w.stamps_earned || 0), 0);
+          rewardsUnlocked = stampWallets.reduce((sum, w) => sum + (w.rewards_claimed || 0), 0);
+        }
+
         setData({
           startDate,
           endDate,
@@ -90,6 +114,9 @@ export function useBusinessMonthlySummary(businessId: string): UseBusinessMonthl
           totalMerchantDiscount,
           totalOriginalValue,
           effectiveDiscountRate,
+          loyaltyCustomers,
+          totalStamps,
+          rewardsUnlocked,
         });
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';

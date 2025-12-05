@@ -33,6 +33,7 @@ import BusinessSettings from "./pages/business/Settings";
 import BusinessInsights from "./pages/business/Insights";
 import QRCodes from "./pages/business/QRCodes";
 import BusinessMenu from "./pages/business/Menu";
+import BusinessLoyalty from "./pages/business/Loyalty";
 import BusinessOrders from "./pages/business/Orders";
 import BusinessServices from "./pages/business/Services";
 import BusinessBookings from "./pages/business/Bookings";
@@ -105,6 +106,7 @@ const App = () => (
             <Route path="deals/:id" element={<BusinessDealHistory />} />
             <Route path="deals/:id/edit" element={<NewDeal />} />
             <Route path="menu" element={<BusinessMenu />} />
+            <Route path="loyalty" element={<BusinessLoyalty />} />
             <Route path="orders" element={<BusinessOrders />} />
             <Route path="services" element={<BusinessServices />} />
             <Route path="bookings" element={<BusinessBookings />} />
