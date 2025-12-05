@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { ProfileCompleteness } from "@/components/business/ProfileCompleteness";
 import { DashboardTips } from "@/components/business/DashboardTips";
+import { MonthlySummaryCard } from "@/components/business/MonthlySummaryCard";
 import { Target, TrendingUp, Zap, Edit, Pause, Play, Trash2 } from "lucide-react";
 import {
   AlertDialog,
@@ -365,6 +366,9 @@ export default function BusinessDashboard() {
         <h1 className="text-3xl font-bold">Dashboard</h1>
         <p className="text-muted-foreground">Manage your student deals</p>
       </div>
+
+      {/* This Month with Youngberry - ROI Summary */}
+      <MonthlySummaryCard businessId={business.id} />
 
       {/* Profile Completeness */}
       <ProfileCompleteness business={business} />
