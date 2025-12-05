@@ -412,6 +412,60 @@ export type Database = {
           },
         ]
       }
+      deal_merchant_roi: {
+        Row: {
+          bill_total: number | null
+          business_id: string
+          created_at: string
+          deal_id: string
+          discount_total: number | null
+          id: string
+          notes: string | null
+          original_total: number | null
+          period: string
+          updated_at: string
+        }
+        Insert: {
+          bill_total?: number | null
+          business_id: string
+          created_at?: string
+          deal_id: string
+          discount_total?: number | null
+          id?: string
+          notes?: string | null
+          original_total?: number | null
+          period?: string
+          updated_at?: string
+        }
+        Update: {
+          bill_total?: number | null
+          business_id?: string
+          created_at?: string
+          deal_id?: string
+          discount_total?: number | null
+          id?: string
+          notes?: string | null
+          original_total?: number | null
+          period?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deal_merchant_roi_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "business"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deal_merchant_roi_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       deal_report: {
         Row: {
           business_id: string
@@ -932,6 +986,8 @@ export type Database = {
           discount_amount: number | null
           id: string
           last_action_at: string | null
+          merchant_bill_amount: number | null
+          merchant_discount_amount: number | null
           redeemed_at: string
           student_bill_amount: number | null
           student_discount_amount: number | null
@@ -946,6 +1002,8 @@ export type Database = {
           discount_amount?: number | null
           id?: string
           last_action_at?: string | null
+          merchant_bill_amount?: number | null
+          merchant_discount_amount?: number | null
           redeemed_at?: string
           student_bill_amount?: number | null
           student_discount_amount?: number | null
@@ -960,6 +1018,8 @@ export type Database = {
           discount_amount?: number | null
           id?: string
           last_action_at?: string | null
+          merchant_bill_amount?: number | null
+          merchant_discount_amount?: number | null
           redeemed_at?: string
           student_bill_amount?: number | null
           student_discount_amount?: number | null
