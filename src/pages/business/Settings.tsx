@@ -35,10 +35,6 @@ interface Business {
   avg_discount_percent: number | null;
   opening_hours: any;
   is_verified: boolean;
-  loyalty_enabled: boolean;
-  loyalty_stamps_required: number;
-  loyalty_stamps_per_visit: number;
-  loyalty_reward_description: string | null;
 }
 
 const CATEGORIES = [
@@ -260,10 +256,6 @@ export default function BusinessSettings() {
           avg_ticket_value: business.avg_ticket_value,
           avg_discount_percent: business.avg_discount_percent,
           opening_hours: business.opening_hours,
-          loyalty_enabled: business.loyalty_enabled,
-          loyalty_stamps_required: business.loyalty_stamps_required,
-          loyalty_stamps_per_visit: business.loyalty_stamps_per_visit,
-          loyalty_reward_description: business.loyalty_reward_description,
         })
         .eq("id", business.id);
 

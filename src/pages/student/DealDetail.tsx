@@ -64,9 +64,6 @@ interface Deal {
     is_verified: boolean;
     main_image_url: string | null;
     gallery_image_urls: string[] | null;
-    loyalty_enabled: boolean;
-    loyalty_stamps_required: number;
-    loyalty_reward_description: string | null;
   };
 }
 
@@ -145,10 +142,7 @@ export default function DealDetail() {
             longitude,
             is_verified,
             main_image_url,
-            gallery_image_urls,
-            loyalty_enabled,
-            loyalty_stamps_required,
-            loyalty_reward_description
+            gallery_image_urls
           )
         `)
         .eq("id", id)
