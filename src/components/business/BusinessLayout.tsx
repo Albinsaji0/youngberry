@@ -270,7 +270,7 @@ export function BusinessLayout() {
       </nav>
 
       {/* Content Area */}
-      <main className="container mx-auto px-4 py-6 md:py-6 pt-20 md:pt-0 pb-24 md:pb-6">
+      <main className="w-full px-3 sm:px-4 py-6 md:py-6 pt-20 md:pt-0 pb-24 md:pb-6 mx-auto max-w-7xl">
         <Outlet context={{ business }} />
       </main>
 
