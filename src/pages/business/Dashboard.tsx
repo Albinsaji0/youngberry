@@ -473,13 +473,23 @@ export default function BusinessDashboard() {
                   <p className="text-sm text-muted-foreground mb-2">
                     Category: {activeDeal.category}
                   </p>
-                  <div className="flex gap-2 flex-wrap">
-                    {activeDeal.redemption_count > 0 && (
-                      <Badge variant="secondary">
-                        {activeDeal.redemption_count} redemption{activeDeal.redemption_count !== 1 ? "s" : ""}
-                      </Badge>
-                    )}
-                    <Badge variant="outline">{activeDeal.view_count} views</Badge>
+                  <div className="flex gap-4 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">Views:</span>{" "}
+                      <span className="font-semibold">{activeDeal.view_count}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Redemptions:</span>{" "}
+                      <span className="font-semibold">{activeDeal.redemption_count}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Conversion:</span>{" "}
+                      <span className="font-semibold">
+                        {activeDeal.view_count > 0
+                          ? `${((activeDeal.redemption_count / activeDeal.view_count) * 100).toFixed(1)}%`
+                          : "—"}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -588,14 +598,18 @@ export default function BusinessDashboard() {
                       <TableRow>
                         <TableHead>Deal</TableHead>
                         <TableHead>Status</TableHead>
-                        <TableHead>Category</TableHead>
-                        <TableHead>Views</TableHead>
-                        <TableHead>Redemptions</TableHead>
+                        <TableHead className="text-right">Views</TableHead>
+                        <TableHead className="text-right">Redemptions</TableHead>
+                        <TableHead className="text-right">Conversion</TableHead>
                         <TableHead>Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredDeals.filter(d => d.status !== "active").map((deal) => (
+                      {filteredDeals.filter(d => d.status !== "active").map((deal) => {
+                        const conversionRate = deal.view_count > 0
+                          ? ((deal.redemption_count / deal.view_count) * 100).toFixed(1)
+                          : null;
+                        return (
                     <TableRow 
                       key={deal.id} 
                       className="cursor-pointer hover:bg-muted/50"
@@ -604,13 +618,23 @@ export default function BusinessDashboard() {
                       <TableCell>
                         <div>
                           <div className="font-medium">{deal.title}</div>
+                          <div className="text-xs text-muted-foreground">{deal.category}</div>
                           {(() => {
                             const status = getBoostStatus(deal);
                             if (status) {
                               return (
-                                <Badge variant={status.variant} className="mt-1">
+                                <Badge variant={status.variant} className="mt-1 text-xs">
                                   <Zap className="h-3 w-3 mr-1" />
                                   {status.text}
+                                </Badge>
+                              );
+                            }
+                            // Show "Was boosted" for deals that have been boosted before
+                            if (deal.boost_expires_at) {
+                              return (
+                                <Badge variant="outline" className="mt-1 text-xs">
+                                  <Zap className="h-3 w-3 mr-1" />
+                                  Was boosted
                                 </Badge>
                               );
                             }
@@ -631,9 +655,11 @@ export default function BusinessDashboard() {
                           {deal.status}
                         </Badge>
                       </TableCell>
-                      <TableCell>{deal.category}</TableCell>
-                      <TableCell>{deal.view_count}</TableCell>
-                      <TableCell>{deal.redemption_count}</TableCell>
+                      <TableCell className="text-right font-medium">{deal.view_count}</TableCell>
+                      <TableCell className="text-right font-medium">{deal.redemption_count}</TableCell>
+                      <TableCell className="text-right font-medium">
+                        {conversionRate ? `${conversionRate}%` : "—"}
+                      </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                           <Button
@@ -679,7 +705,8 @@ export default function BusinessDashboard() {
                         </div>
                       </TableCell>
                     </TableRow>
-                      ))}
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 )}
