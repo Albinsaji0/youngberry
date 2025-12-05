@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Input } from "@/components/ui/input";
 import { ArrowLeft, MapPin, Sparkles, QrCode, Ticket, Copy, Check, Heart, Clock, ChevronLeft, ChevronRight, AlertCircle, CheckCircle, Flag, UtensilsCrossed, ChevronDown, ExternalLink, Truck, Package, Gift } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { createRedemption, claimReward } from "@/lib/redemption";
@@ -35,6 +36,9 @@ interface Deal {
   boost_expires_at: string | null;
   discount_percent: number | null;
   discount_amount: number | null;
+  discount_type: string | null;
+  original_price: number | null;
+  discount_price: number | null;
   average_order_value: number | null;
   max_redemptions_per_student: number | null;
   cooldown_days: number | null;
@@ -107,6 +111,10 @@ export default function DealDetail() {
   const [loadingLoyalty, setLoadingLoyalty] = useState(false);
   const [rewardDialogOpen, setRewardDialogOpen] = useState(false);
   const [collectingReward, setCollectingReward] = useState(false);
+  const [savingsDialogOpen, setSavingsDialogOpen] = useState(false);
+  const [savingsBillAmount, setSavingsBillAmount] = useState("");
+  const [isSavingSavings, setIsSavingSavings] = useState(false);
+  const [lastRedemptionId, setLastRedemptionId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchDeal();
@@ -170,7 +178,7 @@ export default function DealDetail() {
           variant: "destructive",
         });
       } else {
-        setDeal(data);
+        setDeal(data as Deal);
         
         // Track view (increment view_count)
         await supabase
@@ -452,6 +460,75 @@ export default function DealDetail() {
     }
   };
 
+  const calculateStudentDiscount = (billAmount: number): number => {
+    if (!deal) return 0;
+
+    if (deal.discount_type === "price" && deal.original_price && deal.discount_price) {
+      // For price deals, savings = original - discount price (per item)
+      return deal.original_price - deal.discount_price;
+    } else if (deal.discount_percent) {
+      // For percent deals: discount = bill * P / (100 - P)
+      const p = deal.discount_percent;
+      if (p >= 100) return 0;
+      return (billAmount * p) / (100 - p);
+    }
+
+    return 0;
+  };
+
+  const handleSaveSavings = async () => {
+    if (!lastRedemptionId || !deal) return;
+
+    const billAmount = parseFloat(savingsBillAmount);
+    if (isNaN(billAmount) || billAmount < 0) {
+      toast({
+        variant: "destructive",
+        title: "Invalid amount",
+        description: "Please enter a valid positive number",
+      });
+      return;
+    }
+
+    setIsSavingSavings(true);
+    try {
+      const discountAmount = calculateStudentDiscount(billAmount);
+
+      const { error } = await supabase
+        .from("redemption")
+        .update({
+          student_bill_amount: billAmount,
+          student_discount_amount: discountAmount,
+        })
+        .eq("id", lastRedemptionId);
+
+      if (error) throw error;
+
+      toast({
+        title: `Saved approx £${discountAmount.toFixed(2)} on this visit 🎉`,
+        description: "Your savings have been recorded",
+      });
+
+      setSavingsDialogOpen(false);
+    } catch (error) {
+      console.error("Error saving savings:", error);
+      toast({
+        variant: "destructive",
+        title: "Error saving",
+        description: "Please try again",
+      });
+    } finally {
+      setIsSavingSavings(false);
+    }
+  };
+
+  const handleSkipSavings = () => {
+    setSavingsDialogOpen(false);
+    toast({
+      title: "Offer redeemed",
+      description: "You can add your savings later from the Savings tab",
+    });
+  };
+
   const calculateDiscountedPrice = () => {
     if (!deal || !deal.average_order_value) return null;
 
@@ -544,14 +621,19 @@ export default function DealDetail() {
         return;
       }
 
+      // Store the redemption ID for savings tracking
+      if (result.redemptionId) {
+        setLastRedemptionId(result.redemptionId);
+      }
+
       // Success
       setHasRedeemed(true);
       setRedemptionCount(redemptionCount + 1);
       setLastRedemptionDate(new Date());
-      toast({
-        title: "Offer redeemed",
-        description: "This redemption has been logged for testing. You can now check your stats and merchant ROI.",
-      });
+      
+      // Show savings tracking dialog
+      setSavingsBillAmount("");
+      setSavingsDialogOpen(true);
     } finally {
       setIsRedeeming(false);
     }
@@ -1220,6 +1302,48 @@ export default function DealDetail() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Savings Tracking Dialog */}
+      <Dialog open={savingsDialogOpen} onOpenChange={setSavingsDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Help track your savings</DialogTitle>
+            <DialogDescription>
+              Enter how much you paid to track your student savings with Youngberry.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="billAmount">How much did you pay in total? (£)</Label>
+              <Input
+                id="billAmount"
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="e.g., 12.50"
+                value={savingsBillAmount}
+                onChange={(e) => setSavingsBillAmount(e.target.value)}
+              />
+            </div>
+            {deal && (
+              <p className="text-sm text-muted-foreground">
+                Deal: {deal.title}
+                {deal.discount_percent && ` (${deal.discount_percent}% off)`}
+                {deal.discount_type === "price" && deal.original_price && deal.discount_price && 
+                  ` (£${deal.original_price} → £${deal.discount_price})`}
+              </p>
+            )}
+          </div>
+          <DialogFooter className="flex gap-2 sm:gap-0">
+            <Button variant="outline" onClick={handleSkipSavings}>
+              Skip for now
+            </Button>
+            <Button onClick={handleSaveSavings} disabled={isSavingSavings || !savingsBillAmount}>
+              {isSavingSavings ? "Saving..." : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <BottomNav />
     </div>

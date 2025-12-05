@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useToast } from "@/hooks/use-toast";
 import { ImagePlus, X, Sparkles, Loader2, ArrowLeft } from "lucide-react";
 
@@ -31,8 +32,11 @@ export default function NewDeal() {
   const [daysOfWeek, setDaysOfWeek] = useState<number[]>([]);
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
+  const [discountType, setDiscountType] = useState<"percent" | "price">("percent");
   const [discountPercent, setDiscountPercent] = useState("");
   const [discountAmount, setDiscountAmount] = useState("");
+  const [originalPrice, setOriginalPrice] = useState("");
+  const [discountPrice, setDiscountPrice] = useState("");
   const [averageOrderValue, setAverageOrderValue] = useState("");
   const [fulfilmentType, setFulfilmentType] = useState("pickup");
   const [deliveryUrl, setDeliveryUrl] = useState("");
@@ -302,8 +306,11 @@ export default function NewDeal() {
         days_of_week: daysOfWeek.length > 0 ? daysOfWeek : null,
         start_time: startTime || null,
         end_time: endTime || null,
-        discount_percent: discountPercent ? parseFloat(discountPercent) : null,
+        discount_type: discountType,
+        discount_percent: discountType === "percent" && discountPercent ? parseFloat(discountPercent) : null,
         discount_amount: discountAmount ? parseFloat(discountAmount) : null,
+        original_price: discountType === "price" && originalPrice ? parseFloat(originalPrice) : null,
+        discount_price: discountType === "price" && discountPrice ? parseFloat(discountPrice) : null,
         average_order_value: averageOrderValue ? parseFloat(averageOrderValue) : 10.00,
         fulfilment_type: fulfilmentType,
         delivery_url: deliveryUrl || null,
@@ -632,32 +639,90 @@ export default function NewDeal() {
                         Typical customer spend when using this deal (used for revenue calculations)
                       </p>
                     </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="space-y-2">
-                        <Label htmlFor="discountPercent">Discount % (Optional)</Label>
-                        <Input
-                          id="discountPercent"
-                          type="number"
-                          step="0.01"
-                          placeholder="e.g., 20"
-                          value={discountPercent}
-                          onChange={(e) => setDiscountPercent(e.target.value)}
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="discountAmount">Discount £ (Optional)</Label>
-                        <Input
-                          id="discountAmount"
-                          type="number"
-                          step="0.01"
-                          placeholder="e.g., 5.00"
-                          value={discountAmount}
-                          onChange={(e) => setDiscountAmount(e.target.value)}
-                        />
-                      </div>
+                    
+                    {/* Discount Type Selection */}
+                    <div className="space-y-3">
+                      <Label>Deal Type</Label>
+                      <RadioGroup
+                        value={discountType}
+                        onValueChange={(value) => setDiscountType(value as "percent" | "price")}
+                        className="flex gap-4"
+                      >
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="percent" id="discount-percent" />
+                          <Label htmlFor="discount-percent" className="cursor-pointer">
+                            Percent discount
+                          </Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="price" id="discount-price" />
+                          <Label htmlFor="discount-price" className="cursor-pointer">
+                            Special price
+                          </Label>
+                        </div>
+                      </RadioGroup>
                     </div>
+
+                    {/* Percent Discount Fields */}
+                    {discountType === "percent" && (
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-2">
+                          <Label htmlFor="discountPercent">Discount %</Label>
+                          <Input
+                            id="discountPercent"
+                            type="number"
+                            step="0.01"
+                            placeholder="e.g., 20"
+                            value={discountPercent}
+                            onChange={(e) => setDiscountPercent(e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="discountAmount">Or fixed £ off (optional)</Label>
+                          <Input
+                            id="discountAmount"
+                            type="number"
+                            step="0.01"
+                            placeholder="e.g., 5.00"
+                            value={discountAmount}
+                            onChange={(e) => setDiscountAmount(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Price Deal Fields */}
+                    {discountType === "price" && (
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-2">
+                          <Label htmlFor="originalPrice">Original price (£)</Label>
+                          <Input
+                            id="originalPrice"
+                            type="number"
+                            step="0.01"
+                            placeholder="e.g., 15.00"
+                            value={originalPrice}
+                            onChange={(e) => setOriginalPrice(e.target.value)}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="discountPrice">Student price (£)</Label>
+                          <Input
+                            id="discountPrice"
+                            type="number"
+                            step="0.01"
+                            placeholder="e.g., 10.00"
+                            value={discountPrice}
+                            onChange={(e) => setDiscountPrice(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                    )}
+
                     <p className="text-xs text-muted-foreground">
-                      Add either percentage or fixed amount discount. This helps students see their savings.
+                      {discountType === "percent" 
+                        ? "Students will see the percentage discount they get."
+                        : "Students will see the crossed-out original price and the special student price."}
                     </p>
                   </div>
                 </CardContent>
