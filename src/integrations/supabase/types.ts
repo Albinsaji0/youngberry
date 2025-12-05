@@ -301,6 +301,7 @@ export type Database = {
           description: string | null
           discount_amount: number | null
           discount_percent: number | null
+          discount_price: number | null
           discount_type: string | null
           end_date: string | null
           end_time: string | null
@@ -314,6 +315,7 @@ export type Database = {
           is_featured: boolean
           max_redemptions_per_student: number | null
           max_total_redemptions: number | null
+          original_price: number | null
           redemption_count: number
           start_date: string | null
           start_time: string | null
@@ -337,6 +339,7 @@ export type Database = {
           description?: string | null
           discount_amount?: number | null
           discount_percent?: number | null
+          discount_price?: number | null
           discount_type?: string | null
           end_date?: string | null
           end_time?: string | null
@@ -350,6 +353,7 @@ export type Database = {
           is_featured?: boolean
           max_redemptions_per_student?: number | null
           max_total_redemptions?: number | null
+          original_price?: number | null
           redemption_count?: number
           start_date?: string | null
           start_time?: string | null
@@ -373,6 +377,7 @@ export type Database = {
           description?: string | null
           discount_amount?: number | null
           discount_percent?: number | null
+          discount_price?: number | null
           discount_type?: string | null
           end_date?: string | null
           end_time?: string | null
@@ -386,6 +391,7 @@ export type Database = {
           is_featured?: boolean
           max_redemptions_per_student?: number | null
           max_total_redemptions?: number | null
+          original_price?: number | null
           redemption_count?: number
           start_date?: string | null
           start_time?: string | null
@@ -927,6 +933,8 @@ export type Database = {
           id: string
           last_action_at: string | null
           redeemed_at: string
+          student_bill_amount: number | null
+          student_discount_amount: number | null
           student_user_id: string
         }
         Insert: {
@@ -939,6 +947,8 @@ export type Database = {
           id?: string
           last_action_at?: string | null
           redeemed_at?: string
+          student_bill_amount?: number | null
+          student_discount_amount?: number | null
           student_user_id: string
         }
         Update: {
@@ -951,6 +961,8 @@ export type Database = {
           id?: string
           last_action_at?: string | null
           redeemed_at?: string
+          student_bill_amount?: number | null
+          student_discount_amount?: number | null
           student_user_id?: string
         }
         Relationships: [

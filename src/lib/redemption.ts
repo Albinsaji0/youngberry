@@ -15,6 +15,7 @@ interface CreateRedemptionResult {
   success: boolean;
   error?: string;
   stampsEarned?: number;
+  redemptionId?: string;
 }
 
 /**
@@ -42,7 +43,7 @@ export async function createRedemption({
     }
 
     // Insert redemption with all fields
-    const { error: redemptionError } = await supabase
+    const { data: redemptionData, error: redemptionError } = await supabase
       .from("redemption")
       .insert({
         deal_id: dealId,
@@ -51,7 +52,9 @@ export async function createRedemption({
         channel,
         bill_amount: billAmount,
         discount_amount: discountAmount,
-      });
+      })
+      .select("id")
+      .single();
 
     if (redemptionError) {
       console.error("Redemption error:", redemptionError);
@@ -62,6 +65,8 @@ export async function createRedemption({
       });
       return { success: false, error: redemptionError.message };
     }
+
+    const redemptionId = redemptionData?.id;
 
     // Handle loyalty stamps if enabled for this business
     let stampsEarned = 0;
@@ -118,7 +123,7 @@ export async function createRedemption({
       console.error("Loyalty stamp error (non-blocking):", loyaltyError);
     }
 
-    return { success: true, stampsEarned };
+    return { success: true, stampsEarned, redemptionId };
   } catch (error: any) {
     console.error("Unexpected error during redemption:", error);
     toast({

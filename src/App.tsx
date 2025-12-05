@@ -18,6 +18,7 @@ import StudentSettings from "./pages/student/Settings";
 import StudentProfile from "./pages/student/Profile";
 import StudentFavourites from "./pages/student/Favourites";
 import StudentFAQ from "./pages/student/FAQ";
+import StudentSavings from "./pages/student/Savings";
 import DealDetail from "./pages/student/DealDetail";
 import StudentOrderMenu from "./pages/student/OrderMenu";
 import StudentOrders from "./pages/student/Orders";
@@ -85,6 +86,7 @@ const App = () => (
           <Route path="/student/profile" element={<ProtectedRoute allowedRoles={["student"]}><StudentProfile /></ProtectedRoute>} />
           <Route path="/student/favourites" element={<ProtectedRoute allowedRoles={["student"]}><StudentFavourites /></ProtectedRoute>} />
           <Route path="/student/faq" element={<ProtectedRoute allowedRoles={["student"]}><StudentFAQ /></ProtectedRoute>} />
+          <Route path="/student/savings" element={<ProtectedRoute allowedRoles={["student"]}><StudentSavings /></ProtectedRoute>} />
           <Route path="/student/settings" element={<ProtectedRoute allowedRoles={["student"]}><StudentSettings /></ProtectedRoute>} />
           <Route path="/student/order" element={<ProtectedRoute allowedRoles={["student"]}><StudentOrderMenu /></ProtectedRoute>} />
           <Route path="/student/orders" element={<ProtectedRoute allowedRoles={["student"]}><StudentOrders /></ProtectedRoute>} />
