@@ -32,7 +32,7 @@ export default function NewDeal() {
   const [daysOfWeek, setDaysOfWeek] = useState<number[]>([]);
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
-  const [discountType, setDiscountType] = useState<"percent" | "price">("percent");
+  const [discountType, setDiscountType] = useState<"percent" | "fixed">("percent");
   const [discountPercent, setDiscountPercent] = useState("");
   const [discountAmount, setDiscountAmount] = useState("");
   const [originalPrice, setOriginalPrice] = useState("");
@@ -309,8 +309,8 @@ export default function NewDeal() {
         discount_type: discountType,
         discount_percent: discountType === "percent" && discountPercent ? parseFloat(discountPercent) : null,
         discount_amount: discountAmount ? parseFloat(discountAmount) : null,
-        original_price: discountType === "price" && originalPrice ? parseFloat(originalPrice) : null,
-        discount_price: discountType === "price" && discountPrice ? parseFloat(discountPrice) : null,
+        original_price: discountType === "fixed" && originalPrice ? parseFloat(originalPrice) : null,
+        discount_price: discountType === "fixed" && discountPrice ? parseFloat(discountPrice) : null,
         average_order_value: averageOrderValue ? parseFloat(averageOrderValue) : 10.00,
         fulfilment_type: fulfilmentType,
         delivery_url: deliveryUrl || null,
@@ -645,7 +645,7 @@ export default function NewDeal() {
                       <Label>Deal Type</Label>
                       <RadioGroup
                         value={discountType}
-                        onValueChange={(value) => setDiscountType(value as "percent" | "price")}
+                        onValueChange={(value) => setDiscountType(value as "percent" | "fixed")}
                         className="flex gap-4"
                       >
                         <div className="flex items-center space-x-2">
@@ -655,8 +655,8 @@ export default function NewDeal() {
                           </Label>
                         </div>
                         <div className="flex items-center space-x-2">
-                          <RadioGroupItem value="price" id="discount-price" />
-                          <Label htmlFor="discount-price" className="cursor-pointer">
+                          <RadioGroupItem value="fixed" id="discount-fixed" />
+                          <Label htmlFor="discount-fixed" className="cursor-pointer">
                             Special price
                           </Label>
                         </div>
@@ -692,7 +692,7 @@ export default function NewDeal() {
                     )}
 
                     {/* Price Deal Fields */}
-                    {discountType === "price" && (
+                    {discountType === "fixed" && (
                       <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-2">
                           <Label htmlFor="originalPrice">Original price (£)</Label>
