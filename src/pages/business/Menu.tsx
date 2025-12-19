@@ -10,12 +10,19 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { UtensilsCrossed, Edit, Trash2, Plus, ChevronUp, ChevronDown, GripVertical } from "lucide-react";
+import { UtensilsCrossed, Edit, Trash2, Plus, ChevronUp, ChevronDown, GripVertical, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { StudentPreviewModal } from "@/components/business/StudentPreviewModal";
 
 interface Business {
   id: string;
   name: string;
+  logo_url: string | null;
+  banner_url: string | null;
+  category: string | null;
+  address: string | null;
+  city: string | null;
+  supports_orders: boolean;
 }
 
 interface MenuItem {
@@ -49,10 +56,32 @@ export default function BusinessMenu() {
   });
   const [renamingSectionFrom, setRenamingSectionFrom] = useState<string | null>(null);
   const [renamingSectionTo, setRenamingSectionTo] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [activeDeal, setActiveDeal] = useState<string | null>(null);
+
+  // Load active deal for preview
+  const loadActiveDeal = async () => {
+    try {
+      const { data } = await supabase
+        .from("deal")
+        .select("id")
+        .eq("business_id", business.id)
+        .eq("status", "active")
+        .limit(1)
+        .maybeSingle();
+      
+      if (data) {
+        setActiveDeal(data.id);
+      }
+    } catch (err) {
+      console.error("Error loading active deal:", err);
+    }
+  };
 
   useEffect(() => {
     if (business) {
       loadMenuItems();
+      loadActiveDeal();
     }
   }, [business]);
 
@@ -312,15 +341,21 @@ export default function BusinessMenu() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-start">
+      <div className="flex justify-between items-start gap-4">
         <div>
           <h1 className="text-3xl font-bold">Menu</h1>
           <p className="text-muted-foreground mt-1">Add sections like Burgers, Pizza, Drinks and list items under each</p>
         </div>
-        <Button onClick={() => handleOpenDialog()}>
-          <Plus className="h-4 w-4 mr-2" />
-          Add Item
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setPreviewOpen(true)}>
+            <Eye className="h-4 w-4 mr-2" />
+            Preview
+          </Button>
+          <Button onClick={() => handleOpenDialog()}>
+            <Plus className="h-4 w-4 mr-2" />
+            Add Item
+          </Button>
+        </div>
       </div>
 
       {loading ? (
@@ -576,6 +611,14 @@ export default function BusinessMenu() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Student Preview Modal */}
+      <StudentPreviewModal
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        business={business}
+        dealId={activeDeal || undefined}
+      />
     </div>
   );
 }
