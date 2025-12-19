@@ -19,6 +19,8 @@ interface Business {
   name: string;
   logo_url: string | null;
   boost_credits: number;
+  category: string | null;
+  supports_orders: boolean;
 }
 
 export function BusinessLayout() {
@@ -44,7 +46,7 @@ export function BusinessLayout() {
 
       const { data: businessData, error: businessError } = await supabase
         .from("business")
-        .select("id, name, logo_url, boost_credits")
+        .select("id, name, logo_url, boost_credits, category, supports_orders")
         .eq("owner_user_id", user.id)
         .maybeSingle();
 
@@ -62,7 +64,7 @@ export function BusinessLayout() {
             postcode: "",
             postcode_prefix: "",
           })
-          .select("id, name, logo_url, boost_credits")
+          .select("id, name, logo_url, boost_credits, category, supports_orders")
           .single();
 
         if (createError) throw createError;
@@ -87,15 +89,27 @@ export function BusinessLayout() {
     navigate("/login");
   };
 
-  // Bottom tab items (main 4 sections)
+  // Food-only categories that show Menu tab
+  const isFoodMerchant = business?.supports_orders === true || 
+    ['food', 'drink', 'coffee', 'restaurant', 'cafe', 'bar'].includes(business?.category?.toLowerCase() || '');
+
+  // Bottom tab items (main 4 sections) - Menu only for food merchants
   const bottomTabItems = useMemo(() => {
-    return [
+    const items = [
       { label: "Deals", path: "/business/dashboard", icon: Package },
-      { label: "Menu", path: "/business/menu", icon: UtensilsCrossed },
+    ];
+    
+    if (isFoodMerchant) {
+      items.push({ label: "Menu", path: "/business/menu", icon: UtensilsCrossed });
+    }
+    
+    items.push(
       { label: "Redemptions", path: "/business/redemptions", icon: Receipt },
       { label: "QR & Codes", path: "/business/qr", icon: QrCode },
-    ];
-  }, []);
+    );
+    
+    return items;
+  }, [isFoodMerchant]);
 
   // All navigation items (for hamburger menu - excluding bottom tab items)
   const navItems = useMemo(() => {
