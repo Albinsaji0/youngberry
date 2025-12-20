@@ -11,7 +11,8 @@ import { useToast } from "@/hooks/use-toast";
 import { ProfileCompleteness } from "@/components/business/ProfileCompleteness";
 import { DashboardTips } from "@/components/business/DashboardTips";
 import { MonthlySummaryCard } from "@/components/business/MonthlySummaryCard";
-import { Target, TrendingUp, Zap, Edit, Pause, Play, Trash2 } from "lucide-react";
+import { StudentPreviewModal } from "@/components/business/StudentPreviewModal";
+import { Target, TrendingUp, Zap, Edit, Pause, Play, Trash2, Eye } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -63,6 +64,8 @@ export default function BusinessDashboard() {
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [dealToDelete, setDealToDelete] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewDealId, setPreviewDealId] = useState<string | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -497,6 +500,17 @@ export default function BusinessDashboard() {
                 <Button
                   variant="outline"
                   size="sm"
+                  onClick={() => {
+                    setPreviewDealId(activeDeal.id);
+                    setPreviewOpen(true);
+                  }}
+                >
+                  <Eye className="h-4 w-4 mr-1" />
+                  Preview Student View
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => navigate(`/business/deals/${activeDeal.id}`)}
                 >
                   <TrendingUp className="h-4 w-4 mr-1" />
@@ -731,6 +745,22 @@ export default function BusinessDashboard() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Student Preview Modal */}
+      <StudentPreviewModal
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        business={{
+          id: business.id,
+          name: business.name,
+          logo_url: business.logo_url,
+          banner_url: business.banner_url,
+          category: business.category || "other",
+          address: business.address,
+          city: business.city,
+        }}
+        dealId={previewDealId || undefined}
+      />
     </div>
   );
 }
