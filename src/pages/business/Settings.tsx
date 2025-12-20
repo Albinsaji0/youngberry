@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { OpeningHoursEditor } from "@/components/business/OpeningHoursEditor";
-import { Loader2, Upload, CheckCircle, X, LogOut, FileText, Shield, Gift, UtensilsCrossed } from "lucide-react";
+import { Loader2, Upload, CheckCircle, X, LogOut, FileText, Shield, Gift } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 
 interface Business {
@@ -35,7 +35,6 @@ interface Business {
   avg_discount_percent: number | null;
   opening_hours: any;
   is_verified: boolean;
-  supports_orders: boolean;
   loyalty_enabled: boolean;
   loyalty_stamps_required: number;
   loyalty_stamps_per_visit: number;
@@ -751,49 +750,6 @@ export default function BusinessSettings() {
           value={business.opening_hours}
           onChange={(hours) => setBusiness({ ...business, opening_hours: hours })}
         />
-
-        {/* Food Ordering Settings - Only for food merchants */}
-        {(business.category === "Food" || business.category === "Coffee" || business.supports_orders) && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <UtensilsCrossed className="h-5 w-5" />
-                Food Ordering
-              </CardTitle>
-              <CardDescription>
-                Control how students can order from your menu
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <Label>Menu & Ordering Enabled</Label>
-                  <p className="text-sm text-muted-foreground">
-                    Automatically enabled for Food & Coffee categories
-                  </p>
-                </div>
-                <Badge variant={business.supports_orders ? "default" : "secondary"}>
-                  {business.supports_orders ? "Enabled" : "Disabled"}
-                </Badge>
-              </div>
-              
-              <div className="bg-muted/50 rounded-lg p-4 space-y-3">
-                <p className="text-sm font-medium">What students see:</p>
-                <ul className="text-sm text-muted-foreground space-y-1">
-                  <li>• Your menu appears in the "Menu" tab on deal pages</li>
-                  <li>• Items marked as unavailable are greyed out</li>
-                  <li>• Menu sections are grouped as you define them</li>
-                </ul>
-              </div>
-
-              <div className="pt-2 border-t">
-                <p className="text-sm text-muted-foreground">
-                  To manage your menu items, go to the <strong>Menu</strong> tab in the navigation.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        )}
 
         {/* Loyalty / Stamps */}
         <Card>

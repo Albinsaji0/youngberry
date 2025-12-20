@@ -5,8 +5,6 @@ type EventType =
   | "deal_redeem"
   | "deal_favourite"
   | "deal_delivery_click"
-  | "deal_modal_open"
-  | "menu_tab_view"
   | "business_favourite"
   | "deal_create"
   | "deal_pause"

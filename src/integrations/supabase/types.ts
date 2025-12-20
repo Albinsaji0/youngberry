@@ -150,7 +150,7 @@ export type Database = {
           avg_ticket_value: number | null
           banner_url: string | null
           boost_credits: number
-          category: string
+          category: string | null
           city: string | null
           created_at: string
           gallery_image_urls: string[] | null
@@ -187,7 +187,7 @@ export type Database = {
           avg_ticket_value?: number | null
           banner_url?: string | null
           boost_credits?: number
-          category?: string
+          category?: string | null
           city?: string | null
           created_at?: string
           gallery_image_urls?: string[] | null
@@ -224,7 +224,7 @@ export type Database = {
           avg_ticket_value?: number | null
           banner_url?: string | null
           boost_credits?: number
-          category?: string
+          category?: string | null
           city?: string | null
           created_at?: string
           gallery_image_urls?: string[] | null
@@ -255,71 +255,7 @@ export type Database = {
           updated_at?: string
           website_url?: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "fk_business_category"
-            columns: ["category"]
-            isOneToOne: false
-            referencedRelation: "category_config"
-            referencedColumns: ["slug"]
-          },
-        ]
-      }
-      business_order_settings: {
-        Row: {
-          accepts_delivery: boolean
-          accepts_pickup: boolean
-          business_id: string
-          created_at: string
-          delivery_fee: number | null
-          delivery_radius_km: number | null
-          id: string
-          max_orders_per_slot: number | null
-          minimum_order_amount: number | null
-          ordering_enabled: boolean
-          ordering_notes: string | null
-          prep_time_minutes: number
-          updated_at: string
-        }
-        Insert: {
-          accepts_delivery?: boolean
-          accepts_pickup?: boolean
-          business_id: string
-          created_at?: string
-          delivery_fee?: number | null
-          delivery_radius_km?: number | null
-          id?: string
-          max_orders_per_slot?: number | null
-          minimum_order_amount?: number | null
-          ordering_enabled?: boolean
-          ordering_notes?: string | null
-          prep_time_minutes?: number
-          updated_at?: string
-        }
-        Update: {
-          accepts_delivery?: boolean
-          accepts_pickup?: boolean
-          business_id?: string
-          created_at?: string
-          delivery_fee?: number | null
-          delivery_radius_km?: number | null
-          id?: string
-          max_orders_per_slot?: number | null
-          minimum_order_amount?: number | null
-          ordering_enabled?: boolean
-          ordering_notes?: string | null
-          prep_time_minutes?: number
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "business_order_settings_business_id_fkey"
-            columns: ["business_id"]
-            isOneToOne: true
-            referencedRelation: "business"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       categories: {
         Row: {
@@ -348,42 +284,6 @@ export type Database = {
           is_active?: boolean
           name?: string
           updated_at?: string
-        }
-        Relationships: []
-      }
-      category_config: {
-        Row: {
-          created_at: string
-          display_name: string
-          display_order: number
-          icon: string | null
-          is_active: boolean
-          slug: string
-          supports_bookings: boolean
-          supports_menu: boolean
-          supports_orders: boolean
-        }
-        Insert: {
-          created_at?: string
-          display_name: string
-          display_order?: number
-          icon?: string | null
-          is_active?: boolean
-          slug: string
-          supports_bookings?: boolean
-          supports_menu?: boolean
-          supports_orders?: boolean
-        }
-        Update: {
-          created_at?: string
-          display_name?: string
-          display_order?: number
-          icon?: string | null
-          is_active?: boolean
-          slug?: string
-          supports_bookings?: boolean
-          supports_menu?: boolean
-          supports_orders?: boolean
         }
         Relationships: []
       }
@@ -724,19 +624,14 @@ export type Database = {
       }
       food_order: {
         Row: {
-          accepted_at: string | null
           business_id: string
-          collected_at: string | null
           created_at: string
           deal_id: string | null
           discount_amount: number
           id: string
           notes: string | null
-          pickup_time: string | null
-          ready_at: string | null
           ready_in_minutes: number | null
           redemption_id: string | null
-          rejection_reason: string | null
           status: string
           student_user_id: string
           subtotal: number
@@ -744,19 +639,14 @@ export type Database = {
           updated_at: string
         }
         Insert: {
-          accepted_at?: string | null
           business_id: string
-          collected_at?: string | null
           created_at?: string
           deal_id?: string | null
           discount_amount?: number
           id?: string
           notes?: string | null
-          pickup_time?: string | null
-          ready_at?: string | null
           ready_in_minutes?: number | null
           redemption_id?: string | null
-          rejection_reason?: string | null
           status?: string
           student_user_id: string
           subtotal?: number
@@ -764,19 +654,14 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          accepted_at?: string | null
           business_id?: string
-          collected_at?: string | null
           created_at?: string
           deal_id?: string | null
           discount_amount?: number
           id?: string
           notes?: string | null
-          pickup_time?: string | null
-          ready_at?: string | null
           ready_in_minutes?: number | null
           redemption_id?: string | null
-          rejection_reason?: string | null
           status?: string
           student_user_id?: string
           subtotal?: number
@@ -1307,26 +1192,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      get_category_config: {
-        Args: { p_category: string }
-        Returns: {
-          created_at: string
-          display_name: string
-          display_order: number
-          icon: string | null
-          is_active: boolean
-          slug: string
-          supports_bookings: boolean
-          supports_menu: boolean
-          supports_orders: boolean
-        }
-        SetofOptions: {
-          from: "*"
-          to: "category_config"
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
       get_user_role: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"]

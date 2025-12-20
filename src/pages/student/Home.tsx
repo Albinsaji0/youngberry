@@ -17,7 +17,6 @@ import { DealListSkeleton } from "@/components/student/DealSkeleton";
 import { haversineDistanceMeters, formatDistance } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { ShopModalV2 } from "@/components/student/ShopModal/ShopModalV2";
 import {
   Carousel,
   CarouselContent,
@@ -95,15 +94,8 @@ export default function StudentHome() {
   const [totalSavings, setTotalSavings] = useState(0);
   const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedDealId, setSelectedDealId] = useState<string | null>(null);
-  const [shopModalOpen, setShopModalOpen] = useState(false);
   const { toast } = useToast();
   const isMobile = useIsMobile();
-
-  const handleDealTap = (dealId: string) => {
-    setSelectedDealId(dealId);
-    setShopModalOpen(true);
-  };
 
   useEffect(() => {
     fetchAreas();
@@ -574,25 +566,33 @@ export default function StudentHome() {
               >
                 <CarouselContent>
                   {boostedDeals.map((deal) => {
+                    // Image priority: deal_image_url > business.main_image_url > gradient fallback
                     const heroImage = deal.deal_image_url || deal.business?.main_image_url;
 
                     return (
                       <CarouselItem key={deal.id}>
-                        <div 
-                          onClick={() => handleDealTap(deal.id)} 
-                          className="block cursor-pointer"
-                        >
+                        <Link to={`/student/deals/${deal.id}`} className="block">
                           <div className="relative rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-shadow h-[320px] sm:h-[360px]">
+                            {/* Hero Image */}
                             {heroImage ? (
                               <img
                                 src={heroImage}
                                 alt={deal.image_alt || deal.title}
                                 className="w-full h-full object-cover"
+                                onError={(e) => {
+                                  // Fallback to gradient if image fails
+                                  e.currentTarget.style.display = 'none';
+                                }}
                               />
                             ) : (
+                              // Gradient Fallback
                               <div className="w-full h-full bg-gradient-to-br from-primary/20 via-primary/10 to-background" />
                             )}
+                            
+                            {/* Overlay Gradient for Text Readability */}
                             <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+                            
+                            {/* Content Overlay - Bottom */}
                             <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-6 text-white">
                               <div className="flex items-start justify-between gap-3 mb-2">
                                 <div className="flex-1 min-w-0">
@@ -603,18 +603,31 @@ export default function StudentHome() {
                                     </Badge>
                                     {(deal.discount_percent || deal.discount_amount) && (
                                       <Badge className="bg-white/90 text-foreground border-0 shadow-sm">
-                                        {deal.discount_amount ? `£${deal.discount_amount} OFF` : `${deal.discount_percent}% OFF`}
+                                        {deal.discount_amount 
+                                          ? `£${deal.discount_amount} OFF` 
+                                          : `${deal.discount_percent}% OFF`}
                                       </Badge>
                                     )}
                                   </div>
-                                  <h3 className="font-bold text-xl sm:text-2xl line-clamp-1 mb-1">{deal.business?.name}</h3>
-                                  <p className="text-sm sm:text-base text-white/90 line-clamp-2 mb-3">{deal.title}</p>
+                                  <h3 className="font-bold text-xl sm:text-2xl line-clamp-1 mb-1">
+                                    {deal.business?.name}
+                                  </h3>
+                                  <p className="text-sm sm:text-base text-white/90 line-clamp-2 mb-3">
+                                    {deal.title}
+                                  </p>
                                   <div className="flex items-center gap-3 flex-wrap text-sm">
-                                    <span className="bg-white/20 backdrop-blur-sm px-2 py-1 rounded-md">{deal.category}</span>
+                                    <span className="bg-white/20 backdrop-blur-sm px-2 py-1 rounded-md">
+                                      {deal.category}
+                                    </span>
                                     {deal.business?.postcode_area && (
                                       <span className="flex items-center gap-1">
                                         <MapPin className="h-3.5 w-3.5" />
                                         {deal.business.postcode_area}
+                                      </span>
+                                    )}
+                                    {deal.distance_meters !== undefined && deal.distance_meters !== null && (
+                                      <span>
+                                        {formatDistance(deal.distance_meters)}
                                       </span>
                                     )}
                                   </div>
@@ -622,7 +635,7 @@ export default function StudentHome() {
                               </div>
                             </div>
                           </div>
-                        </div>
+                        </Link>
                       </CarouselItem>
                     );
                   })}
@@ -698,15 +711,23 @@ export default function StudentHome() {
                   <div className="relative">
                     <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide snap-x snap-mandatory">
                       {categoryDeals.map((deal) => (
-                        <div 
-                          onClick={() => handleDealTap(deal.id)} 
+                        <Link 
+                          to={`/student/deals/${deal.id}`} 
                           key={deal.id} 
-                          className="flex-shrink-0 w-[240px] snap-start cursor-pointer"
+                          className="flex-shrink-0 w-[240px] snap-start"
                         >
                           <div className="rounded-lg overflow-hidden bg-background shadow-sm hover:shadow-md transition-shadow h-full flex flex-col">
+                            {/* Image area - 16:9 aspect ratio */}
                             <div className="aspect-[16/9] w-full overflow-hidden bg-muted relative">
                               {deal.image_url ? (
-                                <img src={deal.image_url} alt={deal.image_alt || deal.title} className="w-full h-full object-cover" />
+                                <img
+                                  src={deal.image_url}
+                                  alt={deal.image_alt || deal.title}
+                                  className="w-full h-full object-cover"
+                                  onError={(e) => {
+                                    e.currentTarget.src = '/placeholder.svg';
+                                  }}
+                                />
                               ) : (
                                 <div className="w-full h-full flex items-center justify-center bg-muted">
                                   <ShoppingBag className="h-12 w-12 text-muted-foreground/30" />
@@ -715,23 +736,38 @@ export default function StudentHome() {
                               {(deal.discount_percent || deal.discount_amount) && (
                                 <div className="absolute top-2 right-2">
                                   <Badge variant="secondary" className="bg-background/90 backdrop-blur-sm text-xs">
-                                    {deal.discount_amount ? `£${deal.discount_amount} OFF` : `${deal.discount_percent}% OFF`}
+                                    {deal.discount_amount 
+                                      ? `£${deal.discount_amount} OFF` 
+                                      : `${deal.discount_percent}% OFF`}
                                   </Badge>
                                 </div>
                               )}
                             </div>
+                            
+                            {/* Info section below image */}
                             <div className="p-3 flex-1 flex flex-col">
-                              <h3 className="font-semibold text-sm line-clamp-1 mb-0.5">{deal.business.name}</h3>
-                              <p className="text-xs text-muted-foreground line-clamp-2 mb-2 flex-1">{deal.title}</p>
+                              <h3 className="font-semibold text-sm line-clamp-1 mb-0.5">
+                                {deal.business.name}
+                              </h3>
+                              <p className="text-xs text-muted-foreground line-clamp-2 mb-2 flex-1">
+                                {deal.title}
+                              </p>
                               <div className="flex items-center gap-2 flex-wrap">
                                 <Badge variant="secondary" className="text-xs">{deal.category}</Badge>
                                 {deal.business.postcode_area && (
-                                  <span className="text-xs text-muted-foreground">{deal.business.postcode_area}</span>
+                                  <span className="text-xs text-muted-foreground">
+                                    {deal.business.postcode_area}
+                                  </span>
                                 )}
                               </div>
+                              {deal.distance_meters !== undefined && deal.distance_meters !== null && (
+                                <div className="text-xs text-muted-foreground mt-2">
+                                  {formatDistance(deal.distance_meters)}
+                                </div>
+                              )}
                             </div>
                           </div>
-                        </div>
+                        </Link>
                       ))}
                     </div>
                   </div>
@@ -741,13 +777,6 @@ export default function StudentHome() {
           </div>
         )}
       </div>
-      
-      <ShopModalV2 
-        dealId={selectedDealId}
-        open={shopModalOpen}
-        onOpenChange={setShopModalOpen}
-      />
-      
       <BottomNav />
     </div>
   );

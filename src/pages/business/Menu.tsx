@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
-import { useOutletContext, useNavigate } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { useCategoryConfig } from "@/hooks/useCategoryConfig";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,18 +10,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { UtensilsCrossed, Edit, Trash2, Plus, ChevronUp, ChevronDown, GripVertical, Eye, Loader2, Ban } from "lucide-react";
+import { UtensilsCrossed, Edit, Trash2, Plus, ChevronUp, ChevronDown, GripVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { StudentPreviewModal } from "@/components/business/StudentPreviewModal";
 
 interface Business {
   id: string;
   name: string;
-  logo_url: string | null;
-  banner_url: string | null;
-  category: string;
-  address: string | null;
-  city: string | null;
 }
 
 interface MenuItem {
@@ -42,12 +35,8 @@ interface MenuItem {
 export default function BusinessMenu() {
   const { business } = useOutletContext<{ business: Business }>();
   const { toast } = useToast();
-  const navigate = useNavigate();
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [loading, setLoading] = useState(true);
-  
-  // Gate: only show menu management for categories that support menus
-  const { supportsMenu, loading: categoryLoading } = useCategoryConfig(business?.category ?? null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [formData, setFormData] = useState({
@@ -60,32 +49,10 @@ export default function BusinessMenu() {
   });
   const [renamingSectionFrom, setRenamingSectionFrom] = useState<string | null>(null);
   const [renamingSectionTo, setRenamingSectionTo] = useState("");
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [activeDeal, setActiveDeal] = useState<string | null>(null);
-
-  // Load active deal for preview
-  const loadActiveDeal = async () => {
-    try {
-      const { data } = await supabase
-        .from("deal")
-        .select("id")
-        .eq("business_id", business.id)
-        .eq("status", "active")
-        .limit(1)
-        .maybeSingle();
-      
-      if (data) {
-        setActiveDeal(data.id);
-      }
-    } catch (err) {
-      console.error("Error loading active deal:", err);
-    }
-  };
 
   useEffect(() => {
     if (business) {
       loadMenuItems();
-      loadActiveDeal();
     }
   }, [business]);
 
@@ -343,59 +310,17 @@ export default function BusinessMenu() {
     }
   };
 
-  // Loading state for category config
-  if (categoryLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  // Gate: category doesn't support menus
-  if (!supportsMenu) {
-    return (
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold">Menu</h1>
-          <p className="text-muted-foreground mt-1">Menu management for your business</p>
-        </div>
-        <Card>
-          <CardContent className="text-center py-12 space-y-4">
-            <div className="mx-auto w-16 h-16 rounded-full bg-muted flex items-center justify-center">
-              <Ban className="h-8 w-8 text-muted-foreground" />
-            </div>
-            <p className="text-lg font-medium">Menus not available for your category</p>
-            <p className="text-sm text-muted-foreground max-w-md mx-auto">
-              Menu management is available for food & beverage businesses. 
-              Your business category doesn't require a menu.
-            </p>
-            <Button variant="outline" onClick={() => navigate("/business/dashboard")}>
-              Back to Dashboard
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-start gap-4">
+      <div className="flex justify-between items-start">
         <div>
           <h1 className="text-3xl font-bold">Menu</h1>
           <p className="text-muted-foreground mt-1">Add sections like Burgers, Pizza, Drinks and list items under each</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setPreviewOpen(true)}>
-            <Eye className="h-4 w-4 mr-2" />
-            Preview Student View
-          </Button>
-          <Button onClick={() => handleOpenDialog()}>
-            <Plus className="h-4 w-4 mr-2" />
-            Add Item
-          </Button>
-        </div>
+        <Button onClick={() => handleOpenDialog()}>
+          <Plus className="h-4 w-4 mr-2" />
+          Add Item
+        </Button>
       </div>
 
       {loading ? (
@@ -651,14 +576,6 @@ export default function BusinessMenu() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Student Preview Modal */}
-      <StudentPreviewModal
-        open={previewOpen}
-        onOpenChange={setPreviewOpen}
-        business={business}
-        dealId={activeDeal || undefined}
-      />
     </div>
   );
 }

@@ -4,7 +4,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
-import { useCategoryConfig } from "@/hooks/useCategoryConfig";
 import { Package, BarChart3, QrCode, Settings, Zap, Loader2, LogOut, Calculator, HelpCircle, Receipt, UtensilsCrossed, Ticket, Menu, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -20,7 +19,6 @@ interface Business {
   name: string;
   logo_url: string | null;
   boost_credits: number;
-  category: string;
 }
 
 export function BusinessLayout() {
@@ -46,7 +44,7 @@ export function BusinessLayout() {
 
       const { data: businessData, error: businessError } = await supabase
         .from("business")
-        .select("id, name, logo_url, boost_credits, category")
+        .select("id, name, logo_url, boost_credits")
         .eq("owner_user_id", user.id)
         .maybeSingle();
 
@@ -64,7 +62,7 @@ export function BusinessLayout() {
             postcode: "",
             postcode_prefix: "",
           })
-          .select("id, name, logo_url, boost_credits, category")
+          .select("id, name, logo_url, boost_credits")
           .single();
 
         if (createError) throw createError;
@@ -89,26 +87,15 @@ export function BusinessLayout() {
     navigate("/login");
   };
 
-  // Use category_config as single source of truth for menu visibility
-  const { supportsMenu, loading: categoryLoading } = useCategoryConfig(business?.category ?? null);
-
-  // Bottom tab items (main 4 sections) - Menu only when category supports it
+  // Bottom tab items (main 4 sections)
   const bottomTabItems = useMemo(() => {
-    const items = [
+    return [
       { label: "Deals", path: "/business/dashboard", icon: Package },
-    ];
-    
-    if (supportsMenu) {
-      items.push({ label: "Menu", path: "/business/menu", icon: UtensilsCrossed });
-    }
-    
-    items.push(
+      { label: "Menu", path: "/business/menu", icon: UtensilsCrossed },
       { label: "Redemptions", path: "/business/redemptions", icon: Receipt },
       { label: "QR & Codes", path: "/business/qr", icon: QrCode },
-    );
-    
-    return items;
-  }, [supportsMenu]);
+    ];
+  }, []);
 
   // All navigation items (for hamburger menu - excluding bottom tab items)
   const navItems = useMemo(() => {
