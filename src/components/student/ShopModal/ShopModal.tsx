@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { supabase } from "@/integrations/supabase/client";
+import { useCategoryConfig } from "@/hooks/useCategoryConfig";
 import { ShopModalHero } from "./ShopModalHero";
 import { ShopModalTabs } from "./ShopModalTabs";
 import { DealTabContent } from "./DealTabContent";
@@ -74,13 +75,8 @@ export function ShopModal({ dealId, isOpen, onClose }: ShopModalProps) {
   const [lastRedemptionDate, setLastRedemptionDate] = useState<Date | null>(null);
   const [loyaltyProgress, setLoyaltyProgress] = useState(0);
 
-  // Determine if this is a food merchant
-  const isFoodMerchant = (business: Deal["business"]): boolean => {
-    const foodCategories = ["food", "drink", "coffee", "restaurant", "cafe", "bar"];
-    const categoryMatch = foodCategories.includes(business.category?.toLowerCase() || "");
-    const supportsOrders = business.supports_orders === true;
-    return categoryMatch || supportsOrders;
-  };
+  // Use category_config as single source of truth for menu visibility
+  const { supportsMenu, loading: categoryLoading } = useCategoryConfig(deal?.business.category ?? null);
 
   useEffect(() => {
     if (isOpen && dealId) {
@@ -301,7 +297,7 @@ export function ShopModal({ dealId, isOpen, onClose }: ShopModalProps) {
     onClose();
   };
 
-  const showMenuTab = deal && isFoodMerchant(deal.business);
+  const showMenuTab = deal && supportsMenu;
 
   return (
     <Drawer open={isOpen} onOpenChange={(open) => !open && handleClose()}>

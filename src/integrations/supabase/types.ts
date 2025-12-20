@@ -150,7 +150,7 @@ export type Database = {
           avg_ticket_value: number | null
           banner_url: string | null
           boost_credits: number
-          category: string | null
+          category: string
           city: string | null
           created_at: string
           gallery_image_urls: string[] | null
@@ -187,7 +187,7 @@ export type Database = {
           avg_ticket_value?: number | null
           banner_url?: string | null
           boost_credits?: number
-          category?: string | null
+          category?: string
           city?: string | null
           created_at?: string
           gallery_image_urls?: string[] | null
@@ -224,7 +224,7 @@ export type Database = {
           avg_ticket_value?: number | null
           banner_url?: string | null
           boost_credits?: number
-          category?: string | null
+          category?: string
           city?: string | null
           created_at?: string
           gallery_image_urls?: string[] | null
@@ -255,7 +255,15 @@ export type Database = {
           updated_at?: string
           website_url?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "fk_business_category"
+            columns: ["category"]
+            isOneToOne: false
+            referencedRelation: "category_config"
+            referencedColumns: ["slug"]
+          },
+        ]
       }
       categories: {
         Row: {
@@ -284,6 +292,42 @@ export type Database = {
           is_active?: boolean
           name?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      category_config: {
+        Row: {
+          created_at: string
+          display_name: string
+          display_order: number
+          icon: string | null
+          is_active: boolean
+          slug: string
+          supports_bookings: boolean
+          supports_menu: boolean
+          supports_orders: boolean
+        }
+        Insert: {
+          created_at?: string
+          display_name: string
+          display_order?: number
+          icon?: string | null
+          is_active?: boolean
+          slug: string
+          supports_bookings?: boolean
+          supports_menu?: boolean
+          supports_orders?: boolean
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          display_order?: number
+          icon?: string | null
+          is_active?: boolean
+          slug?: string
+          supports_bookings?: boolean
+          supports_menu?: boolean
+          supports_orders?: boolean
         }
         Relationships: []
       }
@@ -1192,6 +1236,26 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_category_config: {
+        Args: { p_category: string }
+        Returns: {
+          created_at: string
+          display_name: string
+          display_order: number
+          icon: string | null
+          is_active: boolean
+          slug: string
+          supports_bookings: boolean
+          supports_menu: boolean
+          supports_orders: boolean
+        }
+        SetofOptions: {
+          from: "*"
+          to: "category_config"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       get_user_role: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"]
