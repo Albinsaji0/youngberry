@@ -265,6 +265,62 @@ export type Database = {
           },
         ]
       }
+      business_order_settings: {
+        Row: {
+          accepts_delivery: boolean
+          accepts_pickup: boolean
+          business_id: string
+          created_at: string
+          delivery_fee: number | null
+          delivery_radius_km: number | null
+          id: string
+          max_orders_per_slot: number | null
+          minimum_order_amount: number | null
+          ordering_enabled: boolean
+          ordering_notes: string | null
+          prep_time_minutes: number
+          updated_at: string
+        }
+        Insert: {
+          accepts_delivery?: boolean
+          accepts_pickup?: boolean
+          business_id: string
+          created_at?: string
+          delivery_fee?: number | null
+          delivery_radius_km?: number | null
+          id?: string
+          max_orders_per_slot?: number | null
+          minimum_order_amount?: number | null
+          ordering_enabled?: boolean
+          ordering_notes?: string | null
+          prep_time_minutes?: number
+          updated_at?: string
+        }
+        Update: {
+          accepts_delivery?: boolean
+          accepts_pickup?: boolean
+          business_id?: string
+          created_at?: string
+          delivery_fee?: number | null
+          delivery_radius_km?: number | null
+          id?: string
+          max_orders_per_slot?: number | null
+          minimum_order_amount?: number | null
+          ordering_enabled?: boolean
+          ordering_notes?: string | null
+          prep_time_minutes?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_order_settings_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: true
+            referencedRelation: "business"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       categories: {
         Row: {
           created_at: string
@@ -668,14 +724,19 @@ export type Database = {
       }
       food_order: {
         Row: {
+          accepted_at: string | null
           business_id: string
+          collected_at: string | null
           created_at: string
           deal_id: string | null
           discount_amount: number
           id: string
           notes: string | null
+          pickup_time: string | null
+          ready_at: string | null
           ready_in_minutes: number | null
           redemption_id: string | null
+          rejection_reason: string | null
           status: string
           student_user_id: string
           subtotal: number
@@ -683,14 +744,19 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          accepted_at?: string | null
           business_id: string
+          collected_at?: string | null
           created_at?: string
           deal_id?: string | null
           discount_amount?: number
           id?: string
           notes?: string | null
+          pickup_time?: string | null
+          ready_at?: string | null
           ready_in_minutes?: number | null
           redemption_id?: string | null
+          rejection_reason?: string | null
           status?: string
           student_user_id: string
           subtotal?: number
@@ -698,14 +764,19 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          accepted_at?: string | null
           business_id?: string
+          collected_at?: string | null
           created_at?: string
           deal_id?: string | null
           discount_amount?: number
           id?: string
           notes?: string | null
+          pickup_time?: string | null
+          ready_at?: string | null
           ready_in_minutes?: number | null
           redemption_id?: string | null
+          rejection_reason?: string | null
           status?: string
           student_user_id?: string
           subtotal?: number
