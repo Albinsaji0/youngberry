@@ -17,7 +17,7 @@ import { DealListSkeleton } from "@/components/student/DealSkeleton";
 import { haversineDistanceMeters, formatDistance } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { ShopModal } from "@/components/student/ShopModal";
+import { ShopModalV2 } from "@/components/student/ShopModal/ShopModalV2";
 import {
   Carousel,
   CarouselContent,
@@ -742,10 +742,10 @@ export default function StudentHome() {
         )}
       </div>
       
-      <ShopModal 
+      <ShopModalV2 
         dealId={selectedDealId}
-        isOpen={shopModalOpen}
-        onClose={() => setShopModalOpen(false)}
+        open={shopModalOpen}
+        onOpenChange={setShopModalOpen}
       />
       
       <BottomNav />
