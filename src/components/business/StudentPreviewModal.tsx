@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useCategoryConfig } from "@/hooks/useCategoryConfig";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,10 +17,9 @@ interface Business {
   name: string;
   logo_url: string | null;
   banner_url: string | null;
-  category: string | null;
+  category: string;
   address: string | null;
   city: string | null;
-  supports_orders: boolean;
 }
 
 interface Deal {
@@ -70,18 +70,17 @@ export function StudentPreviewModal({ open, onOpenChange, business, dealId }: St
   const [loadingMenu, setLoadingMenu] = useState(false);
   const [activeSection, setActiveSection] = useState("");
 
-  // Food-only gating
-  const isFoodMerchant = business.supports_orders || 
-    ['food', 'drink', 'coffee', 'restaurant', 'cafe', 'bar'].includes(business.category?.toLowerCase() || '');
+  // Use category_config as single source of truth for menu visibility
+  const { supportsMenu } = useCategoryConfig(business.category);
 
   useEffect(() => {
     if (open && dealId) {
       loadDeal();
     }
-    if (open && isFoodMerchant) {
+    if (open && supportsMenu) {
       loadMenu();
     }
-  }, [open, dealId, business.id]);
+  }, [open, dealId, business.id, supportsMenu]);
 
   const loadDeal = async () => {
     if (!dealId) return;
@@ -230,7 +229,7 @@ export function StudentPreviewModal({ open, onOpenChange, business, dealId }: St
               <Tag className="h-4 w-4 mr-2" />
               Deal
             </TabsTrigger>
-            {isFoodMerchant && (
+            {supportsMenu && (
               <TabsTrigger 
                 value="menu" 
                 className="flex-1 data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none"
@@ -317,7 +316,7 @@ export function StudentPreviewModal({ open, onOpenChange, business, dealId }: St
           </TabsContent>
 
           {/* Menu Tab Content */}
-          {isFoodMerchant && (
+          {supportsMenu && (
             <TabsContent value="menu" className="flex-1 flex flex-col mt-0 overflow-hidden">
               {loadingMenu ? (
                 <div className="p-4 space-y-4">

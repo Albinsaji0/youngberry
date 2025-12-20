@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
+import { useCategoryConfig } from "@/hooks/useCategoryConfig";
 import { Package, BarChart3, QrCode, Settings, Zap, Loader2, LogOut, Calculator, HelpCircle, Receipt, UtensilsCrossed, Ticket, Menu, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -19,8 +20,7 @@ interface Business {
   name: string;
   logo_url: string | null;
   boost_credits: number;
-  category: string | null;
-  supports_orders: boolean;
+  category: string;
 }
 
 export function BusinessLayout() {
@@ -46,7 +46,7 @@ export function BusinessLayout() {
 
       const { data: businessData, error: businessError } = await supabase
         .from("business")
-        .select("id, name, logo_url, boost_credits, category, supports_orders")
+        .select("id, name, logo_url, boost_credits, category")
         .eq("owner_user_id", user.id)
         .maybeSingle();
 
@@ -64,7 +64,7 @@ export function BusinessLayout() {
             postcode: "",
             postcode_prefix: "",
           })
-          .select("id, name, logo_url, boost_credits, category, supports_orders")
+          .select("id, name, logo_url, boost_credits, category")
           .single();
 
         if (createError) throw createError;
@@ -89,17 +89,16 @@ export function BusinessLayout() {
     navigate("/login");
   };
 
-  // Food-only categories that show Menu tab
-  const isFoodMerchant = business?.supports_orders === true || 
-    ['food', 'drink', 'coffee', 'restaurant', 'cafe', 'bar'].includes(business?.category?.toLowerCase() || '');
+  // Use category_config as single source of truth for menu visibility
+  const { supportsMenu, loading: categoryLoading } = useCategoryConfig(business?.category ?? null);
 
-  // Bottom tab items (main 4 sections) - Menu only for food merchants
+  // Bottom tab items (main 4 sections) - Menu only when category supports it
   const bottomTabItems = useMemo(() => {
     const items = [
       { label: "Deals", path: "/business/dashboard", icon: Package },
     ];
     
-    if (isFoodMerchant) {
+    if (supportsMenu) {
       items.push({ label: "Menu", path: "/business/menu", icon: UtensilsCrossed });
     }
     
@@ -109,7 +108,7 @@ export function BusinessLayout() {
     );
     
     return items;
-  }, [isFoodMerchant]);
+  }, [supportsMenu]);
 
   // All navigation items (for hamburger menu - excluding bottom tab items)
   const navItems = useMemo(() => {
