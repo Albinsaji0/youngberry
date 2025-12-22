@@ -1,10 +1,9 @@
 import { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, ArrowRight, Play, Tag, Heart, Flame, Star, ThumbsUp, PartyPopper, Cookie, Loader2, MapPin, Share2, CheckCircle2, Video, ChevronDown, ChevronUp } from "lucide-react";
+import { ArrowLeft, ArrowRight, Play, Tag, Heart, Flame, Star, ThumbsUp, PartyPopper, Cookie, Loader2, MapPin, Share2, CheckCircle2, Video, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 import { BottomNav } from "@/components/student/BottomNav";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDistanceToNow } from "date-fns";
@@ -64,6 +63,7 @@ export default function PostDetailPage() {
   const [isVideoPlaying, setIsVideoPlaying] = useState(false);
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [animatingEmoji, setAnimatingEmoji] = useState<string | null>(null);
+  const [dealButtonPressed, setDealButtonPressed] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   
   const thumbnail = useVideoThumbnail(post?.media_type === "video" ? post.media_url : null);
@@ -235,14 +235,18 @@ export default function PostDetailPage() {
             <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
               <ArrowLeft className="h-5 w-5" />
             </Button>
-            <Skeleton className="h-6 w-32" />
+            <Skeleton className="h-9 w-9 rounded-full" />
+            <div className="flex-1">
+              <Skeleton className="h-5 w-28" />
+              <Skeleton className="h-3 w-20 mt-1" />
+            </div>
           </div>
         </header>
         <div className="max-w-lg mx-auto">
           <Skeleton className="aspect-square w-full" />
           <div className="p-4 space-y-4">
-            <div className="flex items-center gap-3">
-              <Skeleton className="h-12 w-12 rounded-full" />
+            <div className="flex items-center gap-3 p-3 bg-muted/30 rounded-2xl">
+              <Skeleton className="h-14 w-14 rounded-full" />
               <div className="flex-1">
                 <Skeleton className="h-5 w-32" />
                 <Skeleton className="h-4 w-24 mt-1" />
@@ -250,6 +254,11 @@ export default function PostDetailPage() {
             </div>
             <Skeleton className="h-4 w-full" />
             <Skeleton className="h-4 w-2/3" />
+            <div className="flex justify-center gap-2 py-3">
+              {[...Array(6)].map((_, i) => (
+                <Skeleton key={i} className="h-12 w-12 rounded-2xl" />
+              ))}
+            </div>
           </div>
         </div>
         <BottomNav />
@@ -280,16 +289,25 @@ export default function PostDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-24">
-      {/* Header */}
+    <div className={`min-h-screen bg-background ${post.deal ? "pb-32" : "pb-20"}`}>
+      {/* Header with Merchant Info */}
       <header className="sticky top-0 z-50 bg-background/95 backdrop-blur-sm border-b">
         <div className="max-w-lg mx-auto px-4 py-3 flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="shrink-0">
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            onClick={() => navigate(-1)} 
+            className="shrink-0 hover:bg-muted/80 transition-colors"
+          >
             <ArrowLeft className="h-5 w-5" />
           </Button>
-          <div className="flex-1 min-w-0 flex items-center gap-3">
-            {/* Merchant Logo in Header */}
-            <div className="h-9 w-9 rounded-full bg-muted overflow-hidden flex items-center justify-center shrink-0 ring-2 ring-background shadow-sm">
+          
+          {/* Merchant Info in Header */}
+          <button 
+            className="flex-1 min-w-0 flex items-center gap-3 hover:opacity-80 transition-opacity"
+            onClick={() => {/* Future: navigate to merchant page */}}
+          >
+            <div className="h-10 w-10 rounded-full bg-muted overflow-hidden flex items-center justify-center shrink-0 ring-2 ring-primary/10 shadow-sm">
               {post.business.logo_url ? (
                 <img
                   src={post.business.logo_url}
@@ -302,26 +320,32 @@ export default function PostDetailPage() {
                 </span>
               )}
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 text-left">
               <div className="flex items-center gap-1.5">
                 <p className="font-semibold truncate">{post.business.name}</p>
                 {post.business.is_verified && (
-                  <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-primary shrink-0 fill-primary/10" />
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
                 {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
               </p>
             </div>
-          </div>
-          <Button variant="ghost" size="icon" onClick={handleShare} className="shrink-0">
+          </button>
+          
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            onClick={handleShare} 
+            className="shrink-0 hover:bg-muted/80 transition-colors"
+          >
             <Share2 className="h-5 w-5" />
           </Button>
         </div>
       </header>
 
       <div className="max-w-lg mx-auto">
-        {/* Media Section */}
+        {/* Media Section - Full Width */}
         <div className="relative bg-black">
           {post.media_type === "video" ? (
             <div className="relative">
@@ -341,30 +365,30 @@ export default function PostDetailPage() {
                     />
                   ) : (
                     <div className="w-full h-full bg-gradient-to-br from-muted to-muted/60 flex items-center justify-center">
-                      <Video className="h-12 w-12 text-muted-foreground/50" />
+                      <Video className="h-16 w-16 text-muted-foreground/40" />
                     </div>
                   )}
                   
-                  {/* Play Icon Overlay */}
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                    <div className="bg-background/90 backdrop-blur-sm rounded-full p-4 shadow-lg transition-all duration-200 group-hover:scale-110 group-active:scale-95 animate-pulse">
-                      <Play className="h-8 w-8 text-primary fill-primary" />
+                  {/* Play Icon Overlay - Pulsing */}
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+                    <div className="bg-background/95 backdrop-blur-sm rounded-full p-5 shadow-xl transition-all duration-300 group-hover:scale-110 group-active:scale-90">
+                      <Play className="h-10 w-10 text-primary fill-primary animate-pulse" />
                     </div>
                   </div>
                   
                   {/* Video Badge */}
-                  <div className="absolute top-3 right-3 bg-black/70 backdrop-blur-sm rounded-lg px-2 py-1 flex items-center gap-1.5">
-                    <Video className="h-3.5 w-3.5 text-white" />
-                    <span className="text-xs font-medium text-white">Video</span>
+                  <div className="absolute top-4 right-4 bg-black/70 backdrop-blur-sm rounded-xl px-3 py-1.5 flex items-center gap-2">
+                    <Video className="h-4 w-4 text-white" />
+                    <span className="text-sm font-medium text-white">Video</span>
                     {post.video_duration_seconds && (
-                      <span className="text-xs text-white/80">
-                        {Math.floor(post.video_duration_seconds)}s
+                      <span className="text-sm text-white/70">
+                        • {Math.floor(post.video_duration_seconds)}s
                       </span>
                     )}
                   </div>
                 </button>
               ) : (
-                /* Video Player */
+                /* Video Player - Fade In */
                 <video
                   ref={videoRef}
                   src={post.media_url}
@@ -385,11 +409,14 @@ export default function PostDetailPage() {
           )}
         </div>
 
-        {/* Content */}
-        <div className="p-4 space-y-4">
+        {/* Content Section */}
+        <div className="p-4 space-y-5">
           {/* Merchant Info Card */}
-          <div className="flex items-center gap-3 p-3 bg-muted/30 rounded-2xl">
-            <div className="h-14 w-14 rounded-full bg-background overflow-hidden flex items-center justify-center shadow-sm ring-2 ring-background">
+          <button 
+            className="w-full flex items-center gap-4 p-4 bg-muted/40 rounded-2xl hover:bg-muted/60 transition-colors text-left"
+            onClick={() => {/* Future: navigate to merchant page */}}
+          >
+            <div className="h-14 w-14 rounded-full bg-background overflow-hidden flex items-center justify-center shadow-md ring-2 ring-primary/10">
               {post.business.logo_url ? (
                 <img
                   src={post.business.logo_url}
@@ -397,42 +424,49 @@ export default function PostDetailPage() {
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <span className="text-xl font-semibold text-muted-foreground">
+                <span className="text-xl font-bold text-muted-foreground">
                   {post.business.name.charAt(0)}
                 </span>
               )}
             </div>
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <p className="font-semibold text-lg">{post.business.name}</p>
                 {post.business.is_verified && (
-                  <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
+                  <CheckCircle2 className="h-5 w-5 text-primary shrink-0 fill-primary/10" />
                 )}
               </div>
               {post.business.city && (
-                <p className="text-sm text-muted-foreground flex items-center gap-1">
+                <p className="text-sm text-muted-foreground flex items-center gap-1.5 mt-0.5">
                   <MapPin className="h-3.5 w-3.5" />
                   {post.business.city}
                 </p>
               )}
             </div>
-          </div>
+            <ArrowRight className="h-5 w-5 text-muted-foreground" />
+          </button>
 
-          {/* Caption */}
+          {/* Caption Section - Expandable */}
           {post.caption && (
-            <div className="space-y-1">
-              <p className={`text-foreground leading-relaxed ${!captionExpanded && isCaptionLong ? "line-clamp-3" : ""}`}>
-                {post.caption}
-              </p>
+            <div className="space-y-2">
+              <div 
+                className={`overflow-hidden transition-all duration-300 ease-out ${
+                  captionExpanded ? "max-h-[500px]" : "max-h-[4.5rem]"
+                }`}
+              >
+                <p className="text-foreground leading-relaxed text-[15px]">
+                  {post.caption}
+                </p>
+              </div>
               {isCaptionLong && (
                 <button
                   onClick={() => setCaptionExpanded(!captionExpanded)}
-                  className="text-sm text-primary font-medium flex items-center gap-1 hover:underline transition-all"
+                  className="text-sm text-primary font-medium flex items-center gap-1 hover:underline transition-all active:scale-95"
                 >
                   {captionExpanded ? (
-                    <>Show less <ChevronUp className="h-4 w-4" /></>
+                    <>Show less <ChevronUp className="h-4 w-4 transition-transform" /></>
                   ) : (
-                    <>Read more <ChevronDown className="h-4 w-4" /></>
+                    <>Read more <ChevronDown className="h-4 w-4 transition-transform" /></>
                   )}
                 </button>
               )}
@@ -440,28 +474,29 @@ export default function PostDetailPage() {
           )}
 
           {/* Reaction Row */}
-          <div className="py-3 border-y space-y-3">
-            <div className="flex items-center justify-center gap-2">
+          <div className="py-4 border-y border-border/50 space-y-4">
+            <div className="flex items-center justify-center gap-2.5">
               {EMOJI_OPTIONS.map(({ emoji }) => (
                 <button
                   key={emoji}
                   className={`
-                    h-12 w-12 rounded-2xl flex items-center justify-center text-2xl
-                    transition-all duration-200 
+                    h-13 w-13 rounded-2xl flex items-center justify-center text-2xl
+                    transition-all duration-200 ease-out
                     ${userReaction === emoji 
-                      ? "bg-primary/15 ring-2 ring-primary/30 scale-110" 
-                      : "bg-muted/50 hover:bg-muted active:scale-90"
+                      ? "bg-primary/20 ring-2 ring-primary/40 scale-110 shadow-md" 
+                      : "bg-muted/60 hover:bg-muted hover:scale-105 active:scale-90"
                     }
                     ${animatingEmoji === emoji ? "animate-scale-in" : ""}
                   `}
+                  style={{ height: 52, width: 52 }}
                   onClick={() => handleReaction(emoji)}
                   disabled={reacting}
                   aria-label={`React with ${emoji}`}
                 >
                   {reacting && animatingEmoji === emoji ? (
-                    <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
                   ) : (
-                    <span className={`transition-transform ${userReaction === emoji ? "scale-110" : ""}`}>
+                    <span className={`transition-transform duration-200 ${userReaction === emoji ? "scale-115" : ""}`}>
                       {emoji}
                     </span>
                   )}
@@ -469,7 +504,7 @@ export default function PostDetailPage() {
               ))}
             </div>
             
-            {/* Social Proof */}
+            {/* Social Proof Badges */}
             <div className="flex items-center justify-center gap-3 flex-wrap">
               {reactionCount > 0 && (
                 <SocialProofBadge type="reactions" count={reactionCount} />
@@ -483,8 +518,87 @@ export default function PostDetailPage() {
             </div>
           </div>
 
+          {/* Deal Section (if attached) */}
+          {post.deal && (
+            <div className="pt-2 pb-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Sparkles className="h-4 w-4 text-primary" />
+                <span className="text-sm font-semibold text-primary">Deal Available</span>
+              </div>
+              
+              <Link 
+                to={`/student/deals/${post.deal.id}`}
+                className="block"
+                onMouseDown={() => setDealButtonPressed(true)}
+                onMouseUp={() => setDealButtonPressed(false)}
+                onMouseLeave={() => setDealButtonPressed(false)}
+                onTouchStart={() => setDealButtonPressed(true)}
+                onTouchEnd={() => setDealButtonPressed(false)}
+              >
+                <div 
+                  className={`
+                    flex items-center gap-4 p-4 rounded-2xl border border-primary/20 
+                    bg-gradient-to-br from-primary/5 via-primary/10 to-primary/5
+                    shadow-sm transition-all duration-200
+                    ${dealButtonPressed ? "scale-[0.98] shadow-none" : "hover:shadow-md hover:border-primary/30"}
+                  `}
+                >
+                  {/* Deal Image */}
+                  {post.deal.deal_image_url ? (
+                    <img
+                      src={post.deal.deal_image_url}
+                      alt={post.deal.title}
+                      className="h-16 w-16 rounded-xl object-cover shadow-sm"
+                    />
+                  ) : (
+                    <div className="h-16 w-16 rounded-xl bg-primary/15 flex items-center justify-center">
+                      <Tag className="h-7 w-7 text-primary" />
+                    </div>
+                  )}
+                  
+                  {/* Deal Info */}
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-foreground line-clamp-1">{post.deal.title}</p>
+                    {(post.deal.discount_percent || post.deal.discount_amount) && (
+                      <Badge className="mt-1.5 bg-primary/20 text-primary border-0 font-semibold text-xs">
+                        {post.deal.discount_percent
+                          ? `${post.deal.discount_percent}% off`
+                          : `£${post.deal.discount_amount} off`}
+                      </Badge>
+                    )}
+                  </div>
+                  
+                  <ArrowRight className="h-5 w-5 text-primary shrink-0" />
+                </div>
+              </Link>
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Sticky Deal CTA (if deal exists) */}
+      {post.deal && (
+        <div className="fixed bottom-16 left-0 right-0 z-40">
+          <div className="max-w-lg mx-auto px-4 py-3 bg-background/95 backdrop-blur-md border-t shadow-lg">
+            <Link to={`/student/deals/${post.deal.id}`} className="block">
+              <Button 
+                className={`
+                  w-full gap-2.5 h-13 text-base font-semibold rounded-2xl
+                  bg-primary hover:bg-primary/90 text-primary-foreground
+                  shadow-lg shadow-primary/25 transition-all duration-200
+                  ${dealButtonPressed ? "scale-[0.98]" : "active:scale-[0.98]"}
+                `}
+                style={{ height: 52 }}
+                size="lg"
+              >
+                <Tag className="h-5 w-5" />
+                View Deal
+                <ArrowRight className="h-5 w-5" />
+              </Button>
+            </Link>
+          </div>
+        </div>
+      )}
 
       <BottomNav />
     </div>
