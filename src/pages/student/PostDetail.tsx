@@ -576,24 +576,21 @@ export default function PostDetailPage() {
         </div>
       </div>
 
-      {/* Sticky Deal CTA (if deal exists) */}
+      {/* Floating View Deal Button */}
       {post.deal && (
-        <div className="fixed bottom-16 left-0 right-0 z-40">
-          <div className="max-w-lg mx-auto px-4 py-3 bg-background/95 backdrop-blur-md border-t shadow-lg">
+        <div className="fixed bottom-20 left-0 right-0 px-4 pb-4 z-40">
+          <div className="max-w-lg mx-auto">
             <Link to={`/student/deals/${post.deal.id}`} className="block">
               <Button 
+                size="lg"
                 className={`
-                  w-full gap-2.5 h-13 text-base font-semibold rounded-2xl
-                  bg-primary hover:bg-primary/90 text-primary-foreground
-                  shadow-lg shadow-primary/25 transition-all duration-200
+                  w-full h-14 rounded-full shadow-2xl text-lg font-semibold
+                  transition-all duration-200
                   ${dealButtonPressed ? "scale-[0.98]" : "active:scale-[0.98]"}
                 `}
-                style={{ height: 52 }}
-                size="lg"
               >
-                <Tag className="h-5 w-5" />
+                <Tag className="h-5 w-5 mr-2" />
                 View Deal
-                <ArrowRight className="h-5 w-5" />
               </Button>
             </Link>
           </div>
