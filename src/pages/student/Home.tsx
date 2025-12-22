@@ -1,20 +1,18 @@
 import { BottomNav } from "@/components/student/BottomNav";
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MapPin, Play, Tag, Heart, Flame, Star, ThumbsUp, PartyPopper, Cookie, RefreshCw, Loader2, ArrowRight, Users } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { MapPin, RefreshCw } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationBell } from "@/components/student/NotificationBell";
 import { NotificationDrawer } from "@/components/student/NotificationDrawer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { formatDistanceToNow } from "date-fns";
 import { TrendingSection } from "@/components/student/TrendingSection";
 import { StudentIdentityBanner } from "@/components/student/StudentIdentityBanner";
-import { VideoThumbnail } from "@/components/student/VideoThumbnail";
+import { PostCard } from "@/components/student/PostCard";
+import { Card, CardContent } from "@/components/ui/card";
 
 interface MerchantPost {
   id: string;
@@ -53,14 +51,6 @@ const POST_CATEGORIES = [
   { value: "tech", label: "Tech" },
 ];
 
-const EMOJI_OPTIONS = [
-  { emoji: "❤️", icon: Heart, label: "Love" },
-  { emoji: "🔥", icon: Flame, label: "Fire" },
-  { emoji: "😍", icon: Star, label: "Heart Eyes" },
-  { emoji: "👏", icon: ThumbsUp, label: "Clap" },
-  { emoji: "🙌", icon: PartyPopper, label: "Celebrate" },
-  { emoji: "😋", icon: Cookie, label: "Yummy" },
-];
 
 export default function StudentHome() {
   const [posts, setPosts] = useState<MerchantPost[]>([]);
@@ -363,104 +353,13 @@ export default function StudentHome() {
           posts
             .filter(p => !selectedCategory || p.category === selectedCategory)
             .map((post) => (
-            <Card key={post.id} className="overflow-hidden">
-              {/* Post Header */}
-              <div className="p-3 flex items-center gap-3">
-                <div className="h-10 w-10 rounded-full bg-muted overflow-hidden flex items-center justify-center">
-                  {post.business.logo_url ? (
-                    <img
-                      src={post.business.logo_url}
-                      alt={post.business.name}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-sm font-semibold text-muted-foreground">
-                      {post.business.name.charAt(0)}
-                    </span>
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-sm truncate">{post.business.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
-                  </p>
-                </div>
-              </div>
-
-              {/* Media - Tappable to open post detail */}
-              <div 
-                className="relative aspect-square bg-muted cursor-pointer"
-                onClick={() => navigate(`/student/posts/${post.id}`)}
-              >
-                {post.media_type === "video" ? (
-                  <VideoThumbnail
-                    videoUrl={post.media_url}
-                    alt={post.caption || "Video post"}
-                    className="h-full w-full"
-                    duration={post.video_duration_seconds}
-                    showPlayIcon={true}
-                  />
-                ) : (
-                  <img
-                    src={post.media_url}
-                    alt={post.caption || "Post"}
-                    className="h-full w-full object-cover"
-                  />
-                )}
-              </div>
-
-              {/* Caption & Reactions */}
-              <CardContent className="p-3 space-y-3">
-                {post.caption && (
-                  <p className="text-sm">{post.caption}</p>
-                )}
-                
-                {/* Go to Deal Button - only if deal attached */}
-                {post.deal && (
-                  <Link to={`/student/deals/${post.deal.id}`}>
-                    <Button variant="outline" size="sm" className="w-full gap-2">
-                      <Tag className="h-4 w-4" />
-                      View Deal
-                      {post.deal.discount_percent
-                        ? ` – ${post.deal.discount_percent}% off`
-                        : post.deal.discount_amount
-                        ? ` – £${post.deal.discount_amount} off`
-                        : ""}
-                      <ArrowRight className="h-4 w-4 ml-auto" />
-                    </Button>
-                  </Link>
-                )}
-                
-                {/* Reaction Bar */}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1">
-                    {EMOJI_OPTIONS.map(({ emoji }) => (
-                      <Button
-                        key={emoji}
-                        variant="ghost"
-                        size="sm"
-                        className={`h-8 w-8 p-0 ${post.user_reaction === emoji ? "bg-primary/10" : ""}`}
-                        onClick={() => handleReaction(post.id, emoji)}
-                        disabled={reactingPostId === post.id}
-                      >
-                        {reactingPostId === post.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <span className="text-lg">{emoji}</span>
-                        )}
-                      </Button>
-                    ))}
-                  </div>
-                  {post.reaction_count > 0 && (
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Users className="h-3 w-3" />
-                      {post.reaction_count} student{post.reaction_count !== 1 ? "s" : ""} reacted
-                    </span>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))
+              <PostCard
+                key={post.id}
+                post={post}
+                onReaction={handleReaction}
+                isReacting={reactingPostId === post.id}
+              />
+            ))
         )}
       </div>
 
