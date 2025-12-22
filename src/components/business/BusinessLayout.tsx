@@ -273,7 +273,7 @@ export function BusinessLayout() {
 
       {/* Mobile Bottom Navigation - Instagram style */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-card border-t z-40">
-        <div className="flex items-center justify-around px-2 py-3">
+        <div className="flex items-center justify-evenly w-full py-3">
           {bottomTabItems.map((item) => {
             const Icon = item.icon;
             const isActive = location.pathname === item.path;
