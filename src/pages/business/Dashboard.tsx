@@ -10,8 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { ProfileCompleteness } from "@/components/business/ProfileCompleteness";
 import { DashboardTips } from "@/components/business/DashboardTips";
-import { MonthlySummaryCard } from "@/components/business/MonthlySummaryCard";
-import { Target, TrendingUp, Zap, Edit, Pause, Play, Trash2 } from "lucide-react";
+import { Target, Zap, Edit, Pause, Play, Trash2, Heart, FileText, Calendar } from "lucide-react";
+import { startOfDay, subDays, startOfMonth, endOfMonth } from "date-fns";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -50,25 +50,36 @@ interface Deal {
   boost_expires_at: string | null;
   status: string;
   view_count: number;
-  redemption_count: number;
 }
 
-interface DealWithRedemptions extends Deal {}
+interface EngagementStats {
+  todayReactions: number;
+  weekReactions: number;
+  monthReactions: number;
+  monthPosts: number;
+}
 
 export default function BusinessDashboard() {
   const { business } = useOutletContext<{ business: Business }>();
-  const [deals, setDeals] = useState<DealWithRedemptions[]>([]);
-  const [filteredDeals, setFilteredDeals] = useState<DealWithRedemptions[]>([]);
+  const [deals, setDeals] = useState<Deal[]>([]);
+  const [filteredDeals, setFilteredDeals] = useState<Deal[]>([]);
   const [statusFilter, setStatusFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [dealToDelete, setDealToDelete] = useState<string | null>(null);
+  const [engagementStats, setEngagementStats] = useState<EngagementStats>({
+    todayReactions: 0,
+    weekReactions: 0,
+    monthReactions: 0,
+    monthPosts: 0,
+  });
   const navigate = useNavigate();
   const { toast } = useToast();
 
   useEffect(() => {
     if (business) {
       loadDeals();
+      loadEngagementStats();
     }
   }, [business]);
 
@@ -91,33 +102,84 @@ export default function BusinessDashboard() {
     setFilteredDeals(filtered);
   }, [deals, statusFilter, categoryFilter, searchQuery]);
 
+  const loadEngagementStats = async () => {
+    try {
+      const now = new Date();
+      const todayStart = startOfDay(now).toISOString();
+      const weekAgo = subDays(now, 7).toISOString();
+      const monthStart = startOfMonth(now).toISOString();
+      const monthEnd = endOfMonth(now).toISOString();
+
+      // Get all posts for this business
+      const { data: posts } = await supabase
+        .from("merchant_post")
+        .select("id, created_at")
+        .eq("business_id", business.id);
+
+      if (!posts || posts.length === 0) {
+        setEngagementStats({ todayReactions: 0, weekReactions: 0, monthReactions: 0, monthPosts: 0 });
+        return;
+      }
+
+      const postIds = posts.map(p => p.id);
+
+      // Get reactions for today
+      const { count: todayCount } = await supabase
+        .from("post_reaction")
+        .select("*", { count: "exact", head: true })
+        .in("post_id", postIds)
+        .gte("created_at", todayStart);
+
+      // Get reactions for last 7 days
+      const { count: weekCount } = await supabase
+        .from("post_reaction")
+        .select("*", { count: "exact", head: true })
+        .in("post_id", postIds)
+        .gte("created_at", weekAgo);
+
+      // Get reactions for this month
+      const { count: monthCount } = await supabase
+        .from("post_reaction")
+        .select("*", { count: "exact", head: true })
+        .in("post_id", postIds)
+        .gte("created_at", monthStart)
+        .lte("created_at", monthEnd);
+
+      // Count posts created this month
+      const monthPosts = posts.filter(p => {
+        const createdAt = new Date(p.created_at);
+        return createdAt >= new Date(monthStart) && createdAt <= new Date(monthEnd);
+      }).length;
+
+      setEngagementStats({
+        todayReactions: todayCount || 0,
+        weekReactions: weekCount || 0,
+        monthReactions: monthCount || 0,
+        monthPosts,
+      });
+    } catch (error) {
+      console.error("Error loading engagement stats:", error);
+    }
+  };
+
   const loadDeals = async () => {
     try {
       const { data: dealsData, error: dealsError } = await supabase
         .from("deal")
-        .select(`
-        *,
-        redemption(count)
-      `)
+        .select("id, title, category, is_boosted, boost_expires_at, status, view_count")
         .eq("business_id", business.id)
         .order("created_at", { ascending: false });
 
       if (dealsError) throw dealsError;
 
       if (dealsData) {
-        const dealsWithCounts = dealsData.map((deal: any) => ({
-          ...deal,
-          redemption_count: deal.redemption?.[0]?.count || 0,
-        }));
-
         // Auto-expire boosts that have passed their expiry time
         const now = new Date();
-        const expiredBoosts = dealsWithCounts.filter(
+        const expiredBoosts = dealsData.filter(
           deal => deal.is_boosted && deal.boost_expires_at && new Date(deal.boost_expires_at) <= now
         );
 
         if (expiredBoosts.length > 0) {
-          // Update expired boosts in batch
           for (const deal of expiredBoosts) {
             await supabase
               .from("deal")
@@ -126,8 +188,8 @@ export default function BusinessDashboard() {
           }
         }
 
-        setDeals(dealsWithCounts);
-        setFilteredDeals(dealsWithCounts);
+        setDeals(dealsData);
+        setFilteredDeals(dealsData);
       }
     } catch (error: any) {
       console.error("Error loading deals:", error);
@@ -142,14 +204,13 @@ export default function BusinessDashboard() {
   const handleTogglePause = async (dealId: string, currentStatus: string) => {
     const newStatus = currentStatus === "active" ? "paused" : "active";
     
-    // ONE ACTIVE DEAL RULE: If trying to activate a paused/expired deal, check for existing active deals
     if (newStatus === "active") {
       const { data: existingActiveDeals, error: checkError } = await supabase
         .from("deal")
         .select("id, title")
         .eq("business_id", business.id)
         .eq("status", "active")
-        .neq("id", dealId) // Exclude the current deal
+        .neq("id", dealId)
         .limit(1);
 
       if (checkError) {
@@ -198,7 +259,6 @@ export default function BusinessDashboard() {
     if (!dealToDelete) return;
 
     try {
-      // Hard delete: permanently remove the deal from the database
       const { error } = await supabase
         .from("deal")
         .delete()
@@ -227,11 +287,9 @@ export default function BusinessDashboard() {
     if (!business) return;
 
     try {
-      // Find the deal
       const deal = deals.find((d) => d.id === dealId);
       if (!deal) return;
 
-      // Check if already boosted and not expired
       if (
         deal.is_boosted &&
         deal.boost_expires_at &&
@@ -249,7 +307,6 @@ export default function BusinessDashboard() {
         return;
       }
 
-      // Check credits
       if (business.boost_credits <= 0) {
         toast({
           variant: "destructive",
@@ -259,7 +316,6 @@ export default function BusinessDashboard() {
         return;
       }
 
-      // Un-boost any other deals from this business first
       await supabase
         .from("deal")
         .update({ is_boosted: false, boost_expires_at: null })
@@ -267,7 +323,6 @@ export default function BusinessDashboard() {
         .eq("is_boosted", true)
         .neq("id", dealId);
 
-      // Activate boost: set expires_at to 24 hours from now
       const boostExpiresAt = new Date();
       boostExpiresAt.setHours(boostExpiresAt.getHours() + 24);
 
@@ -281,7 +336,6 @@ export default function BusinessDashboard() {
 
       if (updateDealError) throw updateDealError;
 
-      // Decrement credits
       const { error: updateBusinessError } = await supabase
         .from("business")
         .update({ boost_credits: business.boost_credits - 1 })
@@ -289,7 +343,6 @@ export default function BusinessDashboard() {
 
       if (updateBusinessError) throw updateBusinessError;
 
-      // Insert transaction
       const { error: insertTxError } = await supabase
         .from("boost_transaction")
         .insert({
@@ -317,7 +370,6 @@ export default function BusinessDashboard() {
     }
   };
 
-  // Helper to get boost status display
   const getBoostStatus = (deal: Deal) => {
     if (!deal.boost_expires_at) return null;
 
@@ -332,7 +384,6 @@ export default function BusinessDashboard() {
     const hours = Math.floor(diffMs / (1000 * 60 * 60));
     const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
 
-    // Format expiry date for testing
     const expiryDateStr = expiresAt.toLocaleString("en-GB", {
       day: "2-digit",
       month: "short",
@@ -348,7 +399,6 @@ export default function BusinessDashboard() {
     };
   };
 
-  // Calculate active boosts count
   const activeBoostsCount = deals.filter(
     (d) =>
       d.is_boosted &&
@@ -356,7 +406,6 @@ export default function BusinessDashboard() {
       new Date(d.boost_expires_at) > new Date()
   ).length;
 
-  // Separate active and past deals
   const activeDeal = deals.find(deal => deal.status === "active");
   const pastDeals = deals.filter(deal => deal.status !== "active");
 
@@ -364,11 +413,8 @@ export default function BusinessDashboard() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold">Dashboard</h1>
-        <p className="text-muted-foreground">Manage your student deals</p>
+        <p className="text-muted-foreground">Track engagement and manage your deals</p>
       </div>
-
-      {/* This Month with Youngberry - ROI Summary */}
-      <MonthlySummaryCard businessId={business.id} />
 
       {/* Profile Completeness */}
       <ProfileCompleteness business={business} />
@@ -376,8 +422,50 @@ export default function BusinessDashboard() {
       {/* Tips */}
       <DashboardTips business={business} deals={deals} />
 
-      {/* Stats Cards */}
+      {/* Engagement Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="hover:shadow-md transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Today</CardTitle>
+            <Heart className="h-4 w-4 text-pink-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{engagementStats.todayReactions}</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Reactions on your posts
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="hover:shadow-md transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Last 7 Days</CardTitle>
+            <Heart className="h-4 w-4 text-pink-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{engagementStats.weekReactions}</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Reactions received
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="hover:shadow-md transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">This Month</CardTitle>
+            <Calendar className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{engagementStats.monthPosts}</div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Posts created • {engagementStats.monthReactions} reactions
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Deals & Boost Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Deals</CardTitle>
@@ -388,18 +476,9 @@ export default function BusinessDashboard() {
             <p className="text-xs text-muted-foreground mt-1">
               {activeDeal ? "1 live" : "0 live"} • {pastDeals.length} past
             </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Redemptions</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {deals.reduce((sum, d) => sum + d.redemption_count, 0)}
-            </div>
+            <p className="text-xs text-muted-foreground mt-2 italic">
+              Deals are redeemed offline via student card
+            </p>
           </CardContent>
         </Card>
 
@@ -478,30 +557,13 @@ export default function BusinessDashboard() {
                       <span className="text-muted-foreground">Views:</span>{" "}
                       <span className="font-semibold">{activeDeal.view_count}</span>
                     </div>
-                    <div>
-                      <span className="text-muted-foreground">Redemptions:</span>{" "}
-                      <span className="font-semibold">{activeDeal.redemption_count}</span>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">Conversion:</span>{" "}
-                      <span className="font-semibold">
-                        {activeDeal.view_count > 0
-                          ? `${((activeDeal.redemption_count / activeDeal.view_count) * 100).toFixed(1)}%`
-                          : "—"}
-                      </span>
-                    </div>
                   </div>
+                  <p className="text-xs text-muted-foreground mt-2 italic">
+                    Students redeem this deal offline using their student card
+                  </p>
                 </div>
               </div>
               <div className="flex gap-2 flex-wrap" onClick={(e) => e.stopPropagation()}>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => navigate(`/business/deals/${activeDeal.id}`)}
-                >
-                  <TrendingUp className="h-4 w-4 mr-1" />
-                  View History
-                </Button>
                 <Button
                   variant="outline"
                   size="sm"
@@ -599,16 +661,11 @@ export default function BusinessDashboard() {
                         <TableHead>Deal</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead className="text-right">Views</TableHead>
-                        <TableHead className="text-right">Redemptions</TableHead>
-                        <TableHead className="text-right">Conversion</TableHead>
                         <TableHead>Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredDeals.filter(d => d.status !== "active").map((deal) => {
-                        const conversionRate = deal.view_count > 0
-                          ? ((deal.redemption_count / deal.view_count) * 100).toFixed(1)
-                          : null;
                         return (
                     <TableRow 
                       key={deal.id} 
@@ -629,7 +686,6 @@ export default function BusinessDashboard() {
                                 </Badge>
                               );
                             }
-                            // Show "Was boosted" for deals that have been boosted before
                             if (deal.boost_expires_at) {
                               return (
                                 <Badge variant="outline" className="mt-1 text-xs">
@@ -656,10 +712,6 @@ export default function BusinessDashboard() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right font-medium">{deal.view_count}</TableCell>
-                      <TableCell className="text-right font-medium">{deal.redemption_count}</TableCell>
-                      <TableCell className="text-right font-medium">
-                        {conversionRate ? `${conversionRate}%` : "—"}
-                      </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                           <Button
