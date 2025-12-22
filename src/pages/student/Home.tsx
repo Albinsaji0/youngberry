@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MapPin, Play, Tag, Heart, Flame, Star, ThumbsUp, PartyPopper, Cookie, RefreshCw, Loader2, ArrowRight, Users } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationBell } from "@/components/student/NotificationBell";
 import { NotificationDrawer } from "@/components/student/NotificationDrawer";
@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { formatDistanceToNow } from "date-fns";
 import { TrendingSection } from "@/components/student/TrendingSection";
 import { StudentIdentityBanner } from "@/components/student/StudentIdentityBanner";
+import { VideoThumbnail } from "@/components/student/VideoThumbnail";
 
 interface MerchantPost {
   id: string;
@@ -69,6 +70,7 @@ export default function StudentHome() {
   const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
   const [reactingPostId, setReactingPostId] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const navigate = useNavigate();
   const { toast } = useToast();
 
   // Get user's city from GPS
@@ -385,23 +387,19 @@ export default function StudentHome() {
                 </div>
               </div>
 
-              {/* Media */}
-              <div className="relative aspect-square bg-muted">
+              {/* Media - Tappable to open post detail */}
+              <div 
+                className="relative aspect-square bg-muted cursor-pointer"
+                onClick={() => navigate(`/student/posts/${post.id}`)}
+              >
                 {post.media_type === "video" ? (
-                  <div className="relative h-full w-full">
-                    <video
-                      src={post.media_url}
-                      className="h-full w-full object-cover"
-                      controls
-                      playsInline
-                    />
-                    <div className="absolute top-2 right-2 bg-black/50 rounded px-1.5 py-0.5 flex items-center gap-1">
-                      <Play className="h-3 w-3 text-white" />
-                      <span className="text-xs text-white">
-                        {post.video_duration_seconds ? `${post.video_duration_seconds}s` : "Video"}
-                      </span>
-                    </div>
-                  </div>
+                  <VideoThumbnail
+                    videoUrl={post.media_url}
+                    alt={post.caption || "Video post"}
+                    className="h-full w-full"
+                    duration={post.video_duration_seconds}
+                    showPlayIcon={true}
+                  />
                 ) : (
                   <img
                     src={post.media_url}

@@ -3,8 +3,9 @@ import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Flame, TrendingUp, MapPin, Users } from "lucide-react";
+import { Flame, TrendingUp, MapPin, Users, Sparkles } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { VideoThumbnail } from "./VideoThumbnail";
 
 interface TrendingDeal {
   id: string;
@@ -26,6 +27,7 @@ interface TrendingPost {
   media_type: string;
   reaction_count: number;
   deal_id: string | null;
+  video_duration_seconds: number | null;
   business: {
     name: string;
   };
@@ -116,6 +118,7 @@ export function TrendingSection({ userCity, type = "mixed" }: TrendingSectionPro
             media_type,
             reaction_count,
             deal_id,
+            video_duration_seconds,
             business:business_id (
               name
             )
@@ -141,8 +144,8 @@ export function TrendingSection({ userCity, type = "mixed" }: TrendingSectionPro
     return (
       <div className="space-y-3">
         <div className="flex items-center gap-2">
-          <TrendingUp className="h-5 w-5 text-primary" />
-          <h2 className="font-semibold">Today Near You</h2>
+          <Sparkles className="h-5 w-5 text-primary" />
+          <h2 className="font-semibold">Today's New</h2>
         </div>
         <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
           {[1, 2, 3].map((i) => (
@@ -162,8 +165,8 @@ export function TrendingSection({ userCity, type = "mixed" }: TrendingSectionPro
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
-        <TrendingUp className="h-5 w-5 text-primary" />
-        <h2 className="font-semibold">Today Near You</h2>
+        <Sparkles className="h-5 w-5 text-primary" />
+        <h2 className="font-semibold">Today's New</h2>
         {userCity && (
           <span className="text-xs text-muted-foreground flex items-center gap-1">
             <MapPin className="h-3 w-3" />
@@ -211,23 +214,37 @@ export function TrendingSection({ userCity, type = "mixed" }: TrendingSectionPro
           </Link>
         ))}
 
-        {/* Trending Posts */}
+        {/* Trending Posts - Navigate to post detail, not deal */}
         {trendingPosts.map((post) => (
           <Link
             key={`post-${post.id}`}
-            to={post.deal_id ? `/student/deals/${post.deal_id}` : `/student/home`}
+            to={`/student/posts/${post.id}`}
             className="flex-shrink-0"
           >
             <Card className="w-40 overflow-hidden hover:shadow-md transition-shadow">
               <div className="relative h-24 bg-muted">
-                <img
-                  src={post.media_url}
-                  alt={post.caption || "Post"}
-                  className="h-full w-full object-cover"
-                />
+                {post.media_type === "video" ? (
+                  <VideoThumbnail
+                    videoUrl={post.media_url}
+                    alt={post.caption || "Video post"}
+                    className="h-full w-full"
+                    duration={post.video_duration_seconds}
+                  />
+                ) : (
+                  <img
+                    src={post.media_url}
+                    alt={post.caption || "Post"}
+                    className="h-full w-full object-cover"
+                  />
+                )}
                 <div className="absolute top-2 right-2 bg-black/50 rounded-full px-2 py-0.5 flex items-center gap-1">
                   <span className="text-[10px] text-white">🔥 {post.reaction_count}</span>
                 </div>
+                {post.deal_id && (
+                  <Badge className="absolute bottom-1 left-1 bg-primary/90 text-[9px] px-1.5 py-0.5">
+                    Deal
+                  </Badge>
+                )}
               </div>
               <div className="p-2 space-y-1">
                 <p className="text-xs text-muted-foreground truncate">{post.business.name}</p>
