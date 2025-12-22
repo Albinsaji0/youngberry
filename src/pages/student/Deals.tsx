@@ -1,5 +1,5 @@
 import { BottomNav } from "@/components/student/BottomNav";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Sparkles, MapPin, ShoppingBag, Coffee, Utensils, Dumbbell, Scissors, GraduationCap, Gift, Search, PoundSterling, Navigation, Bell, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
+import { Sparkles, MapPin, ShoppingBag, Coffee, Utensils, Dumbbell, Scissors, GraduationCap, Gift, Search, PoundSterling, Navigation, Bell, RefreshCw, ChevronLeft, ChevronRight, TrendingUp, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationBell } from "@/components/student/NotificationBell";
@@ -17,6 +17,8 @@ import { DealListSkeleton } from "@/components/student/DealSkeleton";
 import { haversineDistanceMeters, formatDistance } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { TrendingSection } from "@/components/student/TrendingSection";
+import { SocialProofBadge } from "@/components/student/SocialProofBadge";
 import {
   Carousel,
   CarouselContent,
@@ -44,6 +46,7 @@ interface Deal {
   days_of_week: number[] | null;
   start_time: string | null;
   end_time: string | null;
+  redemption_count: number;
   business: {
     id: string;
     name: string;
@@ -79,7 +82,7 @@ const getCategoryIcon = (category: string) => {
   }
 };
 
-export default function StudentHome() {
+export default function StudentDeals() {
   const [deals, setDeals] = useState<Deal[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [areas, setAreas] = useState<string[]>([]);
@@ -94,14 +97,35 @@ export default function StudentHome() {
   const [totalSavings, setTotalSavings] = useState(0);
   const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [userCity, setUserCity] = useState<string | null>(null);
   const { toast } = useToast();
   const isMobile = useIsMobile();
+
+  const detectCity = useCallback(async () => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        try {
+          const response = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?lat=${position.coords.latitude}&lon=${position.coords.longitude}&format=json`
+          );
+          const data = await response.json();
+          const city = data.address?.city || data.address?.town || data.address?.village || "Cambridge";
+          setUserCity(city);
+        } catch {
+          setUserCity("Cambridge");
+        }
+      },
+      () => setUserCity("Cambridge")
+    );
+  }, []);
 
   useEffect(() => {
     fetchAreas();
     fetchDeals();
     fetchTotalSavings();
-  }, [selectedArea]);
+    detectCity();
+  }, [selectedArea, detectCity]);
 
   const fetchTotalSavings = async () => {
     try {
@@ -533,6 +557,13 @@ export default function StudentHome() {
                 <SelectItem value="5">Within 5km</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+        )}
+
+        {/* Trending Section */}
+        {userCity && !loading && (
+          <div className="mb-6">
+            <TrendingSection userCity={userCity} type="deals" />
           </div>
         )}
 

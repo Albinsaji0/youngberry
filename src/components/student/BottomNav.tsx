@@ -1,4 +1,4 @@
-import { Home, Tag, Heart, User } from "lucide-react";
+import { Home, Tag, Bookmark, User } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 
@@ -8,7 +8,7 @@ export function BottomNav() {
   const navItems = [
     { path: "/student/home", icon: Home, label: "Home" },
     { path: "/student/deals", icon: Tag, label: "Deals" },
-    { path: "/student/favourites", icon: Heart, label: "Favourites" },
+    { path: "/student/favourites", icon: Bookmark, label: "My Stuff" },
     { path: "/student/profile", icon: User, label: "Profile" },
   ];
 
