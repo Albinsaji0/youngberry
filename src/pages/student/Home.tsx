@@ -10,7 +10,7 @@ import { NotificationDrawer } from "@/components/student/NotificationDrawer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TrendingSection } from "@/components/student/TrendingSection";
-import { StudentIdentityBanner } from "@/components/student/StudentIdentityBanner";
+
 import { PostCard } from "@/components/student/PostCard";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -325,10 +325,6 @@ export default function StudentHome() {
 
       {/* Feed */}
       <div className="max-w-lg mx-auto px-4 py-4 space-y-4">
-        {/* Student Identity Banner */}
-        {userCity && !loading && (
-          <StudentIdentityBanner city={userCity} />
-        )}
 
         {/* Trending Section */}
         {userCity && !loading && (
