@@ -10,6 +10,7 @@ import AdminSignup from "./pages/AdminSignup";
 import CustomerSignup from "./pages/CustomerSignup";
 import CustomerHome from "./pages/customer/Home";
 import StudentHome from "./pages/student/Home";
+import StudentDeals from "./pages/student/Deals";
 import StudentCategories from "./pages/student/Categories";
 import CategoryDeals from "./pages/student/CategoryDeals";
 import StudentMapView from "./pages/student/MapView";
@@ -18,7 +19,6 @@ import StudentSettings from "./pages/student/Settings";
 import StudentProfile from "./pages/student/Profile";
 import StudentFavourites from "./pages/student/Favourites";
 import StudentFAQ from "./pages/student/FAQ";
-import StudentSavings from "./pages/student/Savings";
 import DealDetail from "./pages/student/DealDetail";
 import StudentOrderMenu from "./pages/student/OrderMenu";
 import StudentOrders from "./pages/student/Orders";
@@ -38,6 +38,7 @@ import BusinessOrders from "./pages/business/Orders";
 import BusinessServices from "./pages/business/Services";
 import BusinessBookings from "./pages/business/Bookings";
 import BusinessTools from "./pages/business/Tools";
+import BusinessPosts from "./pages/business/Posts";
 import BusinessSupport from "./pages/business/Support";
 import BusinessRedemptions from "./pages/business/Redemptions";
 import BusinessDealHistory from "./pages/business/DealHistory";
@@ -79,6 +80,7 @@ const App = () => (
             <Route path="/signup/admin" element={<AdminSignup />} />
           
           <Route path="/student/home" element={<ProtectedRoute allowedRoles={["student"]}><StudentHome /></ProtectedRoute>} />
+          <Route path="/student/deals" element={<ProtectedRoute allowedRoles={["student"]}><StudentDeals /></ProtectedRoute>} />
           <Route path="/student/deals/:id" element={<ProtectedRoute allowedRoles={["student"]}><DealDetail /></ProtectedRoute>} />
           <Route path="/student/categories" element={<ProtectedRoute allowedRoles={["student"]}><StudentCategories /></ProtectedRoute>} />
           <Route path="/student/categories/:category" element={<ProtectedRoute allowedRoles={["student"]}><CategoryDeals /></ProtectedRoute>} />
@@ -87,7 +89,7 @@ const App = () => (
           <Route path="/student/profile" element={<ProtectedRoute allowedRoles={["student"]}><StudentProfile /></ProtectedRoute>} />
           <Route path="/student/favourites" element={<ProtectedRoute allowedRoles={["student"]}><StudentFavourites /></ProtectedRoute>} />
           <Route path="/student/faq" element={<ProtectedRoute allowedRoles={["student"]}><StudentFAQ /></ProtectedRoute>} />
-          <Route path="/student/savings" element={<ProtectedRoute allowedRoles={["student"]}><StudentSavings /></ProtectedRoute>} />
+          <Route path="/student/settings" element={<ProtectedRoute allowedRoles={["student"]}><StudentSettings /></ProtectedRoute>} />
           <Route path="/student/settings" element={<ProtectedRoute allowedRoles={["student"]}><StudentSettings /></ProtectedRoute>} />
           <Route path="/student/order" element={<ProtectedRoute allowedRoles={["student"]}><StudentOrderMenu /></ProtectedRoute>} />
           <Route path="/student/orders" element={<ProtectedRoute allowedRoles={["student"]}><StudentOrders /></ProtectedRoute>} />
@@ -115,6 +117,7 @@ const App = () => (
             <Route path="redemptions" element={<BusinessRedemptions />} />
             <Route path="qr" element={<QRCodes />} />
             <Route path="tools" element={<BusinessTools />} />
+            <Route path="posts" element={<BusinessPosts />} />
             <Route path="support" element={<BusinessSupport />} />
             <Route path="settings" element={<BusinessSettings />} />
           </Route>

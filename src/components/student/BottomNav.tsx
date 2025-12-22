@@ -1,4 +1,4 @@
-import { Home, Grid, PiggyBank, Heart, User } from "lucide-react";
+import { Home, Tag, Heart, User } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 
@@ -7,8 +7,7 @@ export function BottomNav() {
 
   const navItems = [
     { path: "/student/home", icon: Home, label: "Home" },
-    { path: "/student/categories", icon: Grid, label: "Categories" },
-    { path: "/student/savings", icon: PiggyBank, label: "Savings" },
+    { path: "/student/deals", icon: Tag, label: "Deals" },
     { path: "/student/favourites", icon: Heart, label: "Favourites" },
     { path: "/student/profile", icon: User, label: "Profile" },
   ];
@@ -18,7 +17,8 @@ export function BottomNav() {
       <div className="flex justify-around items-center h-16 max-w-2xl mx-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
-          const isActive = location.pathname === item.path;
+          const isActive = location.pathname === item.path || 
+            (item.path === "/student/deals" && location.pathname.startsWith("/student/deals"));
           return (
             <Link
               key={item.path}

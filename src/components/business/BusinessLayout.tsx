@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
-import { Package, BarChart3, QrCode, Settings, Zap, Loader2, LogOut, Calculator, HelpCircle, Receipt, UtensilsCrossed, Ticket, Menu, User } from "lucide-react";
+import { Package, BarChart3, QrCode, Settings, Zap, Loader2, LogOut, Calculator, HelpCircle, Receipt, UtensilsCrossed, Ticket, Menu, User, ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   Sheet,
@@ -100,6 +100,7 @@ export function BusinessLayout() {
   // All navigation items (for hamburger menu - excluding bottom tab items)
   const navItems = useMemo(() => {
     return [
+      { label: "Posts", path: "/business/posts", icon: ImageIcon },
       { label: "Loyalty", path: "/business/loyalty", icon: Ticket },
       { label: "Boosts", path: "/business/boosts", icon: Zap },
       { label: "Insights", path: "/business/insights", icon: BarChart3 },
