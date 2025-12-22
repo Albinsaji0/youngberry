@@ -167,6 +167,12 @@ export default function BusinessPosts() {
     setSelectedDealId(null);
   };
 
+  // Check for URLs in text
+  const containsUrl = (text: string): boolean => {
+    const urlPattern = /(https?:\/\/[^\s]+)|(www\.[^\s]+)|([a-zA-Z0-9-]+\.[a-zA-Z]{2,})/gi;
+    return urlPattern.test(text);
+  };
+
   const handleCreatePost = async () => {
     if (!business || !mediaFile) return;
 
@@ -175,6 +181,16 @@ export default function BusinessPosts() {
       toast({
         title: "Daily limit reached",
         description: `You can only post ${MAX_POSTS_PER_DAY} times per day.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Check for external links in caption
+    if (caption && containsUrl(caption)) {
+      toast({
+        title: "Links not allowed",
+        description: "External links are not permitted in post captions.",
         variant: "destructive",
       });
       return;
