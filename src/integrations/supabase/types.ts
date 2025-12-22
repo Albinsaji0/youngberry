@@ -921,6 +921,63 @@ export type Database = {
           },
         ]
       }
+      merchant_post: {
+        Row: {
+          business_id: string
+          caption: string | null
+          city: string
+          created_at: string
+          deal_id: string | null
+          id: string
+          media_type: string
+          media_url: string
+          reaction_count: number
+          updated_at: string
+          video_duration_seconds: number | null
+        }
+        Insert: {
+          business_id: string
+          caption?: string | null
+          city: string
+          created_at?: string
+          deal_id?: string | null
+          id?: string
+          media_type?: string
+          media_url: string
+          reaction_count?: number
+          updated_at?: string
+          video_duration_seconds?: number | null
+        }
+        Update: {
+          business_id?: string
+          caption?: string | null
+          city?: string
+          created_at?: string
+          deal_id?: string | null
+          id?: string
+          media_type?: string
+          media_url?: string
+          reaction_count?: number
+          updated_at?: string
+          video_duration_seconds?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "merchant_post_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "business"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "merchant_post_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notification: {
         Row: {
           body: string | null
@@ -1013,6 +1070,38 @@ export type Database = {
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "food_order"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      post_reaction: {
+        Row: {
+          created_at: string
+          emoji: string
+          id: string
+          post_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          emoji: string
+          id?: string
+          post_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          id?: string
+          post_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_reaction_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "merchant_post"
             referencedColumns: ["id"]
           },
         ]

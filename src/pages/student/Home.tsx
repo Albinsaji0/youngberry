@@ -1,259 +1,64 @@
 import { BottomNav } from "@/components/student/BottomNav";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { Sparkles, MapPin, ShoppingBag, Coffee, Utensils, Dumbbell, Scissors, GraduationCap, Gift, Search, PoundSterling, Navigation, Bell, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
+import { MapPin, Play, Tag, Heart, Flame, Star, ThumbsUp, PartyPopper, Cookie, RefreshCw, Loader2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationBell } from "@/components/student/NotificationBell";
 import { NotificationDrawer } from "@/components/student/NotificationDrawer";
-import { DealListSkeleton } from "@/components/student/DealSkeleton";
-import { haversineDistanceMeters, formatDistance } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import { useIsMobile } from "@/hooks/use-mobile";
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
-} from "@/components/ui/carousel";
-import type { CarouselApi } from "@/components/ui/carousel";
-import Autoplay from "embla-carousel-autoplay";
+import { formatDistanceToNow } from "date-fns";
 
-interface Deal {
+interface MerchantPost {
   id: string;
-  title: string;
-  description: string;
-  category: string;
-  image_url: string | null;
-  deal_image_url: string | null;
-  image_alt: string | null;
-  is_boosted: boolean;
-  boost_expires_at: string | null;
-  discount_percent: number | null;
-  discount_amount: number | null;
-  start_date: string | null;
-  end_date: string | null;
-  days_of_week: number[] | null;
-  start_time: string | null;
-  end_time: string | null;
+  business_id: string;
+  caption: string | null;
+  media_url: string;
+  media_type: "image" | "video";
+  video_duration_seconds: number | null;
+  deal_id: string | null;
+  city: string;
+  reaction_count: number;
+  created_at: string;
   business: {
     id: string;
     name: string;
-    address: string | null;
+    logo_url: string | null;
     city: string | null;
-    postcode: string | null;
-    postcode_area: string | null;
-    latitude: number | null;
-    longitude: number | null;
-    main_image_url: string | null;
   };
-  distance_meters?: number | null;
+  deal?: {
+    id: string;
+    title: string;
+    discount_percent: number | null;
+    discount_amount: number | null;
+  } | null;
+  user_reaction?: string | null;
 }
 
-const getCategoryIcon = (category: string) => {
-  switch (category.toLowerCase()) {
-    case "food":
-      return Utensils;
-    case "coffee":
-      return Coffee;
-    case "entertainment":
-      return Gift;
-    case "groceries":
-      return ShoppingBag;
-    case "hair & beauty":
-      return Scissors;
-    case "tech":
-      return ShoppingBag;
-    case "travel":
-      return MapPin;
-    default:
-      return ShoppingBag;
-  }
-};
+const EMOJI_OPTIONS = [
+  { emoji: "❤️", icon: Heart, label: "Love" },
+  { emoji: "🔥", icon: Flame, label: "Fire" },
+  { emoji: "😍", icon: Star, label: "Heart Eyes" },
+  { emoji: "👏", icon: ThumbsUp, label: "Clap" },
+  { emoji: "🙌", icon: PartyPopper, label: "Celebrate" },
+  { emoji: "😋", icon: Cookie, label: "Yummy" },
+];
 
 export default function StudentHome() {
-  const [deals, setDeals] = useState<Deal[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [areas, setAreas] = useState<string[]>([]);
-  const [selectedArea, setSelectedArea] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [posts, setPosts] = useState<MerchantPost[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeBoostIndex, setActiveBoostIndex] = useState(0);
-  const [carouselApi, setCarouselApi] = useState<CarouselApi>();
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const [studentLocation, setStudentLocation] = useState<{ lat: number; lng: number } | null>(null);
-  const [radiusKm, setRadiusKm] = useState<number | null>(null);
-  const [totalSavings, setTotalSavings] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [userCity, setUserCity] = useState<string | null>(null);
   const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [reactingPostId, setReactingPostId] = useState<string | null>(null);
   const { toast } = useToast();
-  const isMobile = useIsMobile();
 
-  useEffect(() => {
-    fetchAreas();
-    fetchDeals();
-    fetchTotalSavings();
-  }, [selectedArea]);
-
-  const fetchTotalSavings = async () => {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const now = new Date();
-      const currentMonth = now.getMonth();
-      const currentYear = now.getFullYear();
-      const monthStart = new Date(currentYear, currentMonth, 1).toISOString();
-
-      const { data: redemptions } = await supabase
-        .from("redemption")
-        .select(`
-          id,
-          deal:deal_id (
-            discount_amount,
-            discount_percent
-          ),
-          business:business_id (
-            avg_ticket_value,
-            avg_discount_percent
-          )
-        `)
-        .eq("student_user_id", user.id)
-        .gte("redeemed_at", monthStart);
-
-      if (redemptions) {
-        const savings = redemptions.reduce((sum, r: any) => {
-          let saving = 0;
-          if (r.deal?.discount_amount) {
-            saving = r.deal.discount_amount;
-          } else if (r.deal?.discount_percent && r.business?.avg_ticket_value) {
-            saving = r.business.avg_ticket_value * (r.deal.discount_percent / 100);
-          } else if (r.business?.avg_ticket_value && r.business?.avg_discount_percent) {
-            saving = r.business.avg_ticket_value * (r.business.avg_discount_percent / 100);
-          }
-          return sum + saving;
-        }, 0);
-        setTotalSavings(savings);
-      }
-    } catch (error) {
-      console.error("Error fetching savings:", error);
-    }
-  };
-
-  const fetchAreas = async () => {
-    try {
-      const { data, error } = await supabase
-        .from("business")
-        .select("postcode_prefix")
-        .not("postcode_prefix", "is", null);
-
-      if (error) throw error;
-
-      const uniqueAreas = [...new Set(data.map((b) => b.postcode_prefix).filter(Boolean))];
-      setAreas(uniqueAreas as string[]);
-    } catch (error) {
-      console.error("Error fetching areas:", error);
-    }
-  };
-
-  const fetchDeals = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const now = new Date().toISOString();
-      
-      let query = supabase
-        .from("deal")
-        .select(`
-          *,
-          business:business_id (
-            id,
-            name,
-            address,
-            city,
-            postcode,
-            postcode_area,
-            latitude,
-            longitude,
-            main_image_url
-          )
-        `)
-        .eq("status", "active")
-        .or(`start_date.is.null,start_date.lte.${now}`)
-        .or(`end_date.is.null,end_date.gte.${now}`);
-
-      if (selectedArea) {
-        const { data: businessesInArea } = await supabase
-          .from("business")
-          .select("id")
-          .eq("postcode_prefix", selectedArea);
-
-        if (businessesInArea && businessesInArea.length > 0) {
-          const businessIds = businessesInArea.map((b) => b.id);
-          query = query.in("business_id", businessIds);
-        }
-      }
-
-      const { data, error } = await query;
-
-      if (error) throw error;
-
-      let transformedDeals = (data || []).map((deal: any) => ({
-        ...deal,
-        business: deal.business,
-      }));
-
-      // Calculate distances if student location is available
-      if (studentLocation) {
-        transformedDeals = transformedDeals.map((deal: Deal) => {
-          const distance = haversineDistanceMeters(
-            studentLocation.lat,
-            studentLocation.lng,
-            deal.business.latitude,
-            deal.business.longitude
-          );
-          return { ...deal, distance_meters: distance };
-        });
-
-        // Filter by radius
-        if (radiusKm !== null) {
-          transformedDeals = transformedDeals.filter((deal: Deal) => {
-            if (deal.distance_meters === null || deal.distance_meters === undefined) return false;
-            return deal.distance_meters <= radiusKm * 1000;
-          });
-        }
-
-        // Sort by distance
-        transformedDeals.sort((a: Deal, b: Deal) => {
-          const distA = a.distance_meters ?? Infinity;
-          const distB = b.distance_meters ?? Infinity;
-          return distA - distB;
-        });
-      }
-
-      setDeals(transformedDeals);
-    } catch (error) {
-      console.error("Error fetching deals:", error);
-      setError("Couldn't load deals. Please check your connection and try again.");
-      toast({
-        title: "Error",
-        description: "Couldn't load deals. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleUseLocation = () => {
+  // Get user's city from GPS
+  const detectCity = useCallback(async () => {
     if (!navigator.geolocation) {
       toast({
         title: "Location not supported",
@@ -264,208 +69,225 @@ export default function StudentHome() {
     }
 
     navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setStudentLocation({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        });
-        toast({
-          title: "Location set",
-          description: "Now showing deals near you.",
-        });
-        fetchDeals();
+      async (position) => {
+        try {
+          // Reverse geocode to get city
+          const response = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?lat=${position.coords.latitude}&lon=${position.coords.longitude}&format=json`
+          );
+          const data = await response.json();
+          const city = data.address?.city || data.address?.town || data.address?.village || "Cambridge";
+          setUserCity(city);
+        } catch (error) {
+          console.error("Error reverse geocoding:", error);
+          setUserCity("Cambridge"); // Default
+        }
       },
       (error) => {
-        toast({
-          title: "Couldn't get location",
-          description: "Please enable location or select an area manually.",
-          variant: "destructive",
-        });
         console.error("Geolocation error:", error);
+        setUserCity("Cambridge"); // Default
       }
     );
-  };
+  }, [toast]);
 
-  const isValidNow = (deal: Deal) => {
-    const now = new Date();
-    
-    // Check date range
-    if (deal.start_date && new Date(deal.start_date) > now) return false;
-    if (deal.end_date && new Date(deal.end_date) < now) return false;
-    
-    // Check day of week (0=Monday in our system, JS uses 0=Sunday)
-    if (deal.days_of_week && deal.days_of_week.length > 0) {
-      const jsDay = now.getDay(); // 0=Sun, 1=Mon, etc
-      const ourDay = jsDay === 0 ? 6 : jsDay - 1; // Convert to 0=Mon
-      if (!deal.days_of_week.includes(ourDay)) return false;
-    }
-    
-    // Check time of day
-    if (deal.start_time && deal.end_time) {
-      const nowTime = now.toTimeString().slice(0, 5); // HH:MM
-      if (nowTime < deal.start_time || nowTime > deal.end_time) return false;
-    }
-    
-    return true;
-  };
-
-  const filterDeals = (dealsToFilter: Deal[]) => {
-    return dealsToFilter.filter((deal) => {
-      const matchesCategory = !selectedCategory || deal.category === selectedCategory;
-      const matchesSearch =
-        !searchQuery ||
-        deal.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        deal.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        deal.business.name.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesCategory && matchesSearch;
-    });
-  };
-
-  // Get boosted deals (only those not expired AND active)
-  const now = new Date();
-  const activeBoostedDeals = deals.filter((deal) => {
-    if (!deal.is_boosted) return false;
-    if (!deal.boost_expires_at) return false;
-    if (new Date(deal.boost_expires_at) <= now) return false;
-    // Ensure deal status is active (already filtered in query, but double-check)
-    return true;
-  });
-
-  const boostedDeals = filterDeals(activeBoostedDeals);
-  const regularDeals = filterDeals(deals.filter((deal) => !activeBoostedDeals.includes(deal)));
-
-  // Carousel API for dots
   useEffect(() => {
-    if (!carouselApi) return;
+    detectCity();
+  }, [detectCity]);
 
-    carouselApi.on("select", () => {
-      setCurrentSlide(carouselApi.selectedScrollSnap());
-    });
-  }, [carouselApi]);
+  const fetchPosts = useCallback(async () => {
+    if (!userCity) return;
+    
+    setLoading(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      // Fetch posts for user's city
+      const { data: postsData, error } = await supabase
+        .from("merchant_post")
+        .select(`
+          *,
+          business:business_id (
+            id,
+            name,
+            logo_url,
+            city
+          ),
+          deal:deal_id (
+            id,
+            title,
+            discount_percent,
+            discount_amount
+          )
+        `)
+        .ilike("city", `%${userCity}%`)
+        .order("created_at", { ascending: false })
+        .limit(50);
 
-  // Auto-advance carousel on mobile (backup for manual navigation)
-  useEffect(() => {
-    if (!isMobile || boostedDeals.length <= 1) return;
+      if (error) throw error;
 
-    const interval = setInterval(() => {
-      setActiveBoostIndex((prev) => (prev + 1) % boostedDeals.length);
-    }, 5000);
+      // Fetch user's reactions if logged in
+      let userReactions: Record<string, string> = {};
+      if (user && postsData && postsData.length > 0) {
+        const postIds = postsData.map(p => p.id);
+        const { data: reactions } = await supabase
+          .from("post_reaction")
+          .select("post_id, emoji")
+          .eq("user_id", user.id)
+          .in("post_id", postIds);
+        
+        if (reactions) {
+          userReactions = reactions.reduce((acc, r) => {
+            acc[r.post_id] = r.emoji;
+            return acc;
+          }, {} as Record<string, string>);
+        }
+      }
 
-    return () => clearInterval(interval);
-  }, [isMobile, boostedDeals.length]);
+      const transformedPosts = (postsData || []).map((post: any) => ({
+        ...post,
+        user_reaction: userReactions[post.id] || null,
+      }));
 
-  // Carousel navigation helpers
-  const handlePrevDeal = () => {
-    setActiveBoostIndex((prev) => (prev === 0 ? boostedDeals.length - 1 : prev - 1));
-  };
-
-  const handleNextDeal = () => {
-    setActiveBoostIndex((prev) => (prev + 1) % boostedDeals.length);
-  };
-
-  // Group regular deals by category
-  const dealsByCategory: Record<string, Deal[]> = {};
-  regularDeals.forEach((deal) => {
-    const category = deal.category || "Other";
-    if (!dealsByCategory[category]) {
-      dealsByCategory[category] = [];
+      setPosts(transformedPosts);
+    } catch (error) {
+      console.error("Error fetching posts:", error);
+      toast({
+        title: "Error",
+        description: "Couldn't load feed. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
-    dealsByCategory[category].push(deal);
-  });
+  }, [userCity, toast]);
 
-  // Define category order
-  const categoryOrder = ["Food", "Entertainment", "Groceries"];
-  const sortedCategories = [
-    ...categoryOrder.filter(cat => dealsByCategory[cat]),
-    ...Object.keys(dealsByCategory)
-      .filter(cat => !categoryOrder.includes(cat))
-      .sort()
-  ];
+  useEffect(() => {
+    if (userCity) {
+      fetchPosts();
+    }
+  }, [userCity, fetchPosts]);
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    fetchPosts();
+  };
+
+  const handleReaction = async (postId: string, emoji: string) => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        toast({
+          title: "Sign in required",
+          description: "Please sign in to react to posts.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      setReactingPostId(postId);
+      const post = posts.find(p => p.id === postId);
+      
+      if (post?.user_reaction === emoji) {
+        // Remove reaction
+        const { error } = await supabase
+          .from("post_reaction")
+          .delete()
+          .eq("post_id", postId)
+          .eq("user_id", user.id);
+        
+        if (error) throw error;
+        
+        setPosts(prev => prev.map(p => 
+          p.id === postId 
+            ? { ...p, user_reaction: null, reaction_count: Math.max(0, p.reaction_count - 1) }
+            : p
+        ));
+      } else {
+        // Add/update reaction (upsert)
+        if (post?.user_reaction) {
+          // Delete existing first
+          await supabase
+            .from("post_reaction")
+            .delete()
+            .eq("post_id", postId)
+            .eq("user_id", user.id);
+        }
+        
+        const { error } = await supabase
+          .from("post_reaction")
+          .insert({
+            post_id: postId,
+            user_id: user.id,
+            emoji,
+          });
+        
+        if (error) throw error;
+        
+        setPosts(prev => prev.map(p => 
+          p.id === postId 
+            ? { 
+                ...p, 
+                user_reaction: emoji, 
+                reaction_count: p.user_reaction ? p.reaction_count : p.reaction_count + 1 
+              }
+            : p
+        ));
+      }
+    } catch (error) {
+      console.error("Error toggling reaction:", error);
+      toast({
+        title: "Error",
+        description: "Couldn't update reaction. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setReactingPostId(null);
+    }
+  };
+
+  const PostSkeleton = () => (
+    <Card className="overflow-hidden">
+      <div className="p-3 flex items-center gap-3">
+        <Skeleton className="h-10 w-10 rounded-full" />
+        <div className="flex-1">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-3 w-20 mt-1" />
+        </div>
+      </div>
+      <Skeleton className="aspect-square w-full" />
+      <CardContent className="p-3">
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-2/3 mt-2" />
+      </CardContent>
+    </Card>
+  );
 
   return (
     <div className="min-h-screen bg-background pb-20">
-      {/* Header Bar */}
+      {/* Header */}
       <header className="sticky top-0 z-50 bg-blue-50 border-b border-blue-100">
-        <div className="max-w-5xl mx-auto px-4 py-3">
-          <div className="flex items-center justify-between gap-4">
-            {/* Left - minimal for now */}
-            <div className="w-8" />
-            
-            {/* Center - Youngberry title */}
+        <div className="max-w-lg mx-auto px-4 py-3">
+          <div className="flex items-center justify-between">
             <h1 className="text-xl font-bold text-foreground">Youngberry</h1>
-            
-            {/* Right - Search + Icons */}
             <div className="flex items-center gap-2">
-              <div className="relative hidden sm:block w-48">
-                <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                <Input
-                  type="search"
-                  placeholder="Search..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 h-9 text-sm bg-white"
-                />
-              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={handleRefresh}
+                disabled={refreshing}
+              >
+                <RefreshCw className={`h-5 w-5 ${refreshing ? "animate-spin" : ""}`} />
+              </Button>
               <NotificationBell onClick={() => setNotificationDrawerOpen(true)} />
             </div>
           </div>
-        </div>
-        
-        {/* Categories Strip - Full Width */}
-        <div className="border-t border-blue-100 bg-blue-50">
-          <div className="max-w-5xl mx-auto px-4 py-2">
-            <div className="hidden sm:grid sm:grid-cols-7 gap-2">
-              <button
-                onClick={() => setSelectedCategory(null)}
-                className={`h-8 rounded-full px-3 text-sm font-medium transition-colors ${
-                  !selectedCategory
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-                }`}
-              >
-                All
-              </button>
-              {["Food", "Coffee", "Hair & Beauty", "Entertainment", "Groceries", "Tech"].map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`h-8 rounded-full px-3 text-sm font-medium transition-colors ${
-                    selectedCategory === cat
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
+          {userCity && (
+            <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
+              <MapPin className="h-3.5 w-3.5" />
+              <span>{userCity}</span>
             </div>
-            {/* Mobile: horizontal scroll */}
-            <div className="flex sm:hidden gap-2 overflow-x-auto pb-1 scrollbar-hide">
-              <button
-                onClick={() => setSelectedCategory(null)}
-                className={`h-8 rounded-full px-3 text-sm font-medium whitespace-nowrap flex-shrink-0 transition-colors ${
-                  !selectedCategory
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-                }`}
-              >
-                All
-              </button>
-              {["Food", "Coffee", "Hair & Beauty", "Entertainment", "Groceries", "Tech"].map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`h-8 rounded-full px-3 text-sm font-medium whitespace-nowrap flex-shrink-0 transition-colors ${
-                    selectedCategory === cat
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          </div>
+          )}
         </div>
       </header>
 
@@ -474,309 +296,127 @@ export default function StudentHome() {
         onOpenChange={setNotificationDrawerOpen}
       />
 
-      {/* Main Content */}
-      <div className="max-w-5xl mx-auto px-4 py-4">
-        {/* Mobile Search (visible on small screens only) */}
-        <div className="sm:hidden mb-4">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Search businesses or deals..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10"
-            />
-          </div>
-        </div>
-
-        {/* Use My Location Chip + Filters */}
-        <div className="flex items-center justify-between mb-4 gap-3">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleUseLocation}
-            disabled={loading}
-            className="flex-shrink-0"
-          >
-            <Navigation className="h-3.5 w-3.5 mr-1.5" />
-            Use my location
-          </Button>
-          
-          <div className="flex items-center gap-2">
-            {studentLocation && radiusKm !== null && (
-              <Badge variant="secondary" className="text-xs">
-                Within {radiusKm}km
-              </Badge>
-            )}
-          </div>
-        </div>
-
-        {/* Radius selector (appears when location is enabled) */}
-        {studentLocation && (
-          <div className="mb-4">
-            <Select
-              value={radiusKm?.toString() || "any"}
-              onValueChange={(val) => {
-                setRadiusKm(val === "any" ? null : parseFloat(val));
-                fetchDeals();
-              }}
-            >
-              <SelectTrigger className="w-full sm:w-[200px]">
-                <SelectValue placeholder="Any distance" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="any">Any distance</SelectItem>
-                <SelectItem value="0.5">Within 500m</SelectItem>
-                <SelectItem value="1">Within 1km</SelectItem>
-                <SelectItem value="2">Within 2km</SelectItem>
-                <SelectItem value="5">Within 5km</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-
-        {/* Boosted Deals - UNiDAYS Hero Style */}
+      {/* Feed */}
+      <div className="max-w-lg mx-auto px-4 py-4 space-y-4">
         {loading ? (
-          <div className="mb-8">
-            <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" />
-              Featured
-            </h2>
-            <DealListSkeleton count={1} />
-          </div>
-        ) : boostedDeals.length > 0 && (
-          <div className="mb-8">
-            <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" />
-              Featured
-            </h2>
-            
-            {/* Hero Carousel - Centered on Desktop, Full-width on Mobile */}
-            <div className="max-w-4xl mx-auto">
-              <Carousel
-                opts={{ loop: true }}
-                plugins={[
-                  Autoplay({
-                    delay: 5000,
-                  }),
-                ]}
-                setApi={setCarouselApi}
-                className="w-full relative"
-              >
-                <CarouselContent>
-                  {boostedDeals.map((deal) => {
-                    // Image priority: deal_image_url > business.main_image_url > gradient fallback
-                    const heroImage = deal.deal_image_url || deal.business?.main_image_url;
-
-                    return (
-                      <CarouselItem key={deal.id}>
-                        <Link to={`/student/deals/${deal.id}`} className="block">
-                          <div className="relative rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-shadow h-[320px] sm:h-[360px]">
-                            {/* Hero Image */}
-                            {heroImage ? (
-                              <img
-                                src={heroImage}
-                                alt={deal.image_alt || deal.title}
-                                className="w-full h-full object-cover"
-                                onError={(e) => {
-                                  // Fallback to gradient if image fails
-                                  e.currentTarget.style.display = 'none';
-                                }}
-                              />
-                            ) : (
-                              // Gradient Fallback
-                              <div className="w-full h-full bg-gradient-to-br from-primary/20 via-primary/10 to-background" />
-                            )}
-                            
-                            {/* Overlay Gradient for Text Readability */}
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-                            
-                            {/* Content Overlay - Bottom */}
-                            <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-6 text-white">
-                              <div className="flex items-start justify-between gap-3 mb-2">
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-center gap-2 mb-2">
-                                    <Badge className="bg-primary text-primary-foreground border-0 shadow-sm">
-                                      <Sparkles className="h-3 w-3 mr-1" />
-                                      Featured
-                                    </Badge>
-                                    {(deal.discount_percent || deal.discount_amount) && (
-                                      <Badge className="bg-white/90 text-foreground border-0 shadow-sm">
-                                        {deal.discount_amount 
-                                          ? `£${deal.discount_amount} OFF` 
-                                          : `${deal.discount_percent}% OFF`}
-                                      </Badge>
-                                    )}
-                                  </div>
-                                  <h3 className="font-bold text-xl sm:text-2xl line-clamp-1 mb-1">
-                                    {deal.business?.name}
-                                  </h3>
-                                  <p className="text-sm sm:text-base text-white/90 line-clamp-2 mb-3">
-                                    {deal.title}
-                                  </p>
-                                  <div className="flex items-center gap-3 flex-wrap text-sm">
-                                    <span className="bg-white/20 backdrop-blur-sm px-2 py-1 rounded-md">
-                                      {deal.category}
-                                    </span>
-                                    {deal.business?.postcode_area && (
-                                      <span className="flex items-center gap-1">
-                                        <MapPin className="h-3.5 w-3.5" />
-                                        {deal.business.postcode_area}
-                                      </span>
-                                    )}
-                                    {deal.distance_meters !== undefined && deal.distance_meters !== null && (
-                                      <span>
-                                        {formatDistance(deal.distance_meters)}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        </Link>
-                      </CarouselItem>
-                    );
-                  })}
-                </CarouselContent>
-                
-                {/* Navigation Arrows - Overlaid on Image */}
-                <CarouselPrevious className="left-3 sm:left-4 bg-white/90 hover:bg-white border-0 shadow-lg" />
-                <CarouselNext className="right-3 sm:right-4 bg-white/90 hover:bg-white border-0 shadow-lg" />
-                
-                {/* Pagination Dots - Below Carousel */}
-                {boostedDeals.length > 1 && (
-                  <div className="flex justify-center gap-2 mt-4">
-                    {boostedDeals.map((_, index) => (
-                      <button
-                        key={index}
-                        className={`h-2 rounded-full transition-all ${
-                          index === currentSlide
-                            ? "w-8 bg-primary"
-                            : "w-2 bg-muted-foreground/40 hover:bg-muted-foreground/60"
-                        }`}
-                        onClick={() => carouselApi?.scrollTo(index)}
-                        aria-label={`Go to slide ${index + 1}`}
-                      />
-                    ))}
-                  </div>
-                )}
-              </Carousel>
-            </div>
-          </div>
-        )}
-
-        {/* Regular Deals by Category */}
-        {loading ? (
-          <DealListSkeleton count={6} />
-        ) : error ? (
+          <>
+            <PostSkeleton />
+            <PostSkeleton />
+            <PostSkeleton />
+          </>
+        ) : posts.length === 0 ? (
           <EmptyState
-            icon={<RefreshCw className="h-12 w-12" />}
-            title="Couldn't load deals"
-            description={error}
-            action={{
-              label: "Retry",
-              onClick: fetchDeals,
-            }}
+            icon={MapPin}
+            title="No posts nearby"
+            description={`No merchant posts in ${userCity || "your area"} yet. Check back soon!`}
           />
-        ) : regularDeals.length === 0 && boostedDeals.length === 0 ? (
-          <EmptyState
-            icon={<Search className="h-12 w-12" />}
-            title="No deals match your filters"
-            description="Try increasing distance, changing category, or adjusting your search criteria."
-            action={{
-              label: "Clear Filters",
-              onClick: () => {
-                setSelectedCategory(null);
-                setSearchQuery("");
-                setRadiusKm(null);
-              },
-            }}
-          />
-        ) : regularDeals.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground">
-            <p className="font-medium">All deals are boosted!</p>
-            <p className="text-sm mt-2">Check out the boosted deals above.</p>
-          </div>
         ) : (
-          <div className="space-y-8">
-            {sortedCategories.map((category) => {
-              const categoryDeals = dealsByCategory[category];
-              if (!categoryDeals || categoryDeals.length === 0) return null;
+          posts.map((post) => (
+            <Card key={post.id} className="overflow-hidden">
+              {/* Post Header */}
+              <div className="p-3 flex items-center gap-3">
+                <div className="h-10 w-10 rounded-full bg-muted overflow-hidden flex items-center justify-center">
+                  {post.business.logo_url ? (
+                    <img
+                      src={post.business.logo_url}
+                      alt={post.business.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-sm font-semibold text-muted-foreground">
+                      {post.business.name.charAt(0)}
+                    </span>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-sm truncate">{post.business.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
+                  </p>
+                </div>
+              </div>
 
-              return (
-                <div key={category}>
-                  <h2 className="text-xl font-bold mb-4">{category}</h2>
-                  <div className="relative">
-                    <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide snap-x snap-mandatory">
-                      {categoryDeals.map((deal) => (
-                        <Link 
-                          to={`/student/deals/${deal.id}`} 
-                          key={deal.id} 
-                          className="flex-shrink-0 w-[240px] snap-start"
-                        >
-                          <div className="rounded-lg overflow-hidden bg-background shadow-sm hover:shadow-md transition-shadow h-full flex flex-col">
-                            {/* Image area - 16:9 aspect ratio */}
-                            <div className="aspect-[16/9] w-full overflow-hidden bg-muted relative">
-                              {deal.image_url ? (
-                                <img
-                                  src={deal.image_url}
-                                  alt={deal.image_alt || deal.title}
-                                  className="w-full h-full object-cover"
-                                  onError={(e) => {
-                                    e.currentTarget.src = '/placeholder.svg';
-                                  }}
-                                />
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center bg-muted">
-                                  <ShoppingBag className="h-12 w-12 text-muted-foreground/30" />
-                                </div>
-                              )}
-                              {(deal.discount_percent || deal.discount_amount) && (
-                                <div className="absolute top-2 right-2">
-                                  <Badge variant="secondary" className="bg-background/90 backdrop-blur-sm text-xs">
-                                    {deal.discount_amount 
-                                      ? `£${deal.discount_amount} OFF` 
-                                      : `${deal.discount_percent}% OFF`}
-                                  </Badge>
-                                </div>
-                              )}
-                            </div>
-                            
-                            {/* Info section below image */}
-                            <div className="p-3 flex-1 flex flex-col">
-                              <h3 className="font-semibold text-sm line-clamp-1 mb-0.5">
-                                {deal.business.name}
-                              </h3>
-                              <p className="text-xs text-muted-foreground line-clamp-2 mb-2 flex-1">
-                                {deal.title}
-                              </p>
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <Badge variant="secondary" className="text-xs">{deal.category}</Badge>
-                                {deal.business.postcode_area && (
-                                  <span className="text-xs text-muted-foreground">
-                                    {deal.business.postcode_area}
-                                  </span>
-                                )}
-                              </div>
-                              {deal.distance_meters !== undefined && deal.distance_meters !== null && (
-                                <div className="text-xs text-muted-foreground mt-2">
-                                  {formatDistance(deal.distance_meters)}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </Link>
-                      ))}
+              {/* Media */}
+              <div className="relative aspect-square bg-muted">
+                {post.media_type === "video" ? (
+                  <div className="relative h-full w-full">
+                    <video
+                      src={post.media_url}
+                      className="h-full w-full object-cover"
+                      controls
+                      playsInline
+                    />
+                    <div className="absolute top-2 right-2 bg-black/50 rounded px-1.5 py-0.5 flex items-center gap-1">
+                      <Play className="h-3 w-3 text-white" />
+                      <span className="text-xs text-white">
+                        {post.video_duration_seconds ? `${post.video_duration_seconds}s` : "Video"}
+                      </span>
                     </div>
                   </div>
+                ) : (
+                  <img
+                    src={post.media_url}
+                    alt={post.caption || "Post"}
+                    className="h-full w-full object-cover"
+                  />
+                )}
+                
+                {/* Deal Badge */}
+                {post.deal && (
+                  <Link
+                    to={`/student/deals/${post.deal.id}`}
+                    className="absolute bottom-2 left-2"
+                  >
+                    <Badge className="bg-primary/90 hover:bg-primary text-primary-foreground gap-1">
+                      <Tag className="h-3 w-3" />
+                      {post.deal.discount_percent
+                        ? `${post.deal.discount_percent}% off`
+                        : post.deal.discount_amount
+                        ? `£${post.deal.discount_amount} off`
+                        : post.deal.title}
+                    </Badge>
+                  </Link>
+                )}
+              </div>
+
+              {/* Caption & Reactions */}
+              <CardContent className="p-3 space-y-3">
+                {post.caption && (
+                  <p className="text-sm">{post.caption}</p>
+                )}
+                
+                {/* Reaction Bar */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1">
+                    {EMOJI_OPTIONS.map(({ emoji }) => (
+                      <Button
+                        key={emoji}
+                        variant="ghost"
+                        size="sm"
+                        className={`h-8 w-8 p-0 ${post.user_reaction === emoji ? "bg-primary/10" : ""}`}
+                        onClick={() => handleReaction(post.id, emoji)}
+                        disabled={reactingPostId === post.id}
+                      >
+                        {reactingPostId === post.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <span className="text-lg">{emoji}</span>
+                        )}
+                      </Button>
+                    ))}
+                  </div>
+                  {post.reaction_count > 0 && (
+                    <span className="text-xs text-muted-foreground">
+                      {post.reaction_count} reaction{post.reaction_count !== 1 ? "s" : ""}
+                    </span>
+                  )}
                 </div>
-              );
-            })}
-          </div>
+              </CardContent>
+            </Card>
+          ))
         )}
       </div>
+
       <BottomNav />
     </div>
   );
