@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MapPin, Play, Tag, Heart, Flame, Star, ThumbsUp, PartyPopper, Cookie, RefreshCw, Loader2 } from "lucide-react";
+import { MapPin, Play, Tag, Heart, Flame, Star, ThumbsUp, PartyPopper, Cookie, RefreshCw, Loader2, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationBell } from "@/components/student/NotificationBell";
@@ -22,6 +22,7 @@ interface MerchantPost {
   video_duration_seconds: number | null;
   deal_id: string | null;
   city: string;
+  category: string | null;
   reaction_count: number;
   created_at: string;
   business: {
@@ -39,6 +40,16 @@ interface MerchantPost {
   user_reaction?: string | null;
 }
 
+const POST_CATEGORIES = [
+  { value: null, label: "All" },
+  { value: "food", label: "Food" },
+  { value: "coffee", label: "Coffee" },
+  { value: "beauty", label: "Hair & Beauty" },
+  { value: "entertainment", label: "Entertainment" },
+  { value: "groceries", label: "Groceries" },
+  { value: "tech", label: "Tech" },
+];
+
 const EMOJI_OPTIONS = [
   { emoji: "❤️", icon: Heart, label: "Love" },
   { emoji: "🔥", icon: Flame, label: "Fire" },
@@ -55,6 +66,7 @@ export default function StudentHome() {
   const [userCity, setUserCity] = useState<string | null>(null);
   const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
   const [reactingPostId, setReactingPostId] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const { toast } = useToast();
 
   // Get user's city from GPS
@@ -289,6 +301,27 @@ export default function StudentHome() {
             </div>
           )}
         </div>
+        
+        {/* Category Filter Strip */}
+        <div className="border-t border-blue-100 bg-blue-50">
+          <div className="max-w-lg mx-auto px-4 py-2">
+            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+              {POST_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.value || "all"}
+                  onClick={() => setSelectedCategory(cat.value)}
+                  className={`h-8 rounded-full px-3 text-sm font-medium whitespace-nowrap flex-shrink-0 transition-colors ${
+                    selectedCategory === cat.value
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       </header>
 
       <NotificationDrawer 
@@ -304,14 +337,18 @@ export default function StudentHome() {
             <PostSkeleton />
             <PostSkeleton />
           </>
-        ) : posts.length === 0 ? (
+        ) : posts.filter(p => !selectedCategory || p.category === selectedCategory).length === 0 ? (
           <EmptyState
             icon={MapPin}
             title="No posts nearby"
-            description={`No merchant posts in ${userCity || "your area"} yet. Check back soon!`}
+            description={selectedCategory 
+              ? `No posts in this category yet. Try "All" to see more!`
+              : `No merchant posts in ${userCity || "your area"} yet. Check back soon!`}
           />
         ) : (
-          posts.map((post) => (
+          posts
+            .filter(p => !selectedCategory || p.category === selectedCategory)
+            .map((post) => (
             <Card key={post.id} className="overflow-hidden">
               {/* Post Header */}
               <div className="p-3 flex items-center gap-3">
@@ -360,29 +397,28 @@ export default function StudentHome() {
                     className="h-full w-full object-cover"
                   />
                 )}
-                
-                {/* Deal Badge */}
-                {post.deal && (
-                  <Link
-                    to={`/student/deals/${post.deal.id}`}
-                    className="absolute bottom-2 left-2"
-                  >
-                    <Badge className="bg-primary/90 hover:bg-primary text-primary-foreground gap-1">
-                      <Tag className="h-3 w-3" />
-                      {post.deal.discount_percent
-                        ? `${post.deal.discount_percent}% off`
-                        : post.deal.discount_amount
-                        ? `£${post.deal.discount_amount} off`
-                        : post.deal.title}
-                    </Badge>
-                  </Link>
-                )}
               </div>
 
               {/* Caption & Reactions */}
               <CardContent className="p-3 space-y-3">
                 {post.caption && (
                   <p className="text-sm">{post.caption}</p>
+                )}
+                
+                {/* Go to Deal Button - only if deal attached */}
+                {post.deal && (
+                  <Link to={`/student/deals/${post.deal.id}`}>
+                    <Button variant="outline" size="sm" className="w-full gap-2">
+                      <Tag className="h-4 w-4" />
+                      View Deal
+                      {post.deal.discount_percent
+                        ? ` – ${post.deal.discount_percent}% off`
+                        : post.deal.discount_amount
+                        ? ` – £${post.deal.discount_amount} off`
+                        : ""}
+                      <ArrowRight className="h-4 w-4 ml-auto" />
+                    </Button>
+                  </Link>
                 )}
                 
                 {/* Reaction Bar */}

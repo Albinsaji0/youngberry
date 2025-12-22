@@ -54,6 +54,7 @@ export default function BusinessPosts() {
   const [videoDuration, setVideoDuration] = useState<number | null>(null);
   const [caption, setCaption] = useState("");
   const [selectedDealId, setSelectedDealId] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string>("other");
   
   // Delete state
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -165,6 +166,7 @@ export default function BusinessPosts() {
     setVideoDuration(null);
     setCaption("");
     setSelectedDealId(null);
+    setSelectedCategory("other");
   };
 
   // Check for URLs in text
@@ -233,6 +235,7 @@ export default function BusinessPosts() {
           video_duration_seconds: videoDuration,
           deal_id: selectedDealId,
           city: business.city || "Cambridge",
+          category: selectedCategory,
         });
 
       if (insertError) throw insertError;
@@ -414,6 +417,28 @@ export default function BusinessPosts() {
                         </div>
                       </SelectItem>
                     ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Category */}
+              <div className="space-y-2">
+                <Label>Category</Label>
+                <Select
+                  value={selectedCategory}
+                  onValueChange={setSelectedCategory}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="other">General</SelectItem>
+                    <SelectItem value="food">Food</SelectItem>
+                    <SelectItem value="coffee">Coffee</SelectItem>
+                    <SelectItem value="entertainment">Entertainment</SelectItem>
+                    <SelectItem value="groceries">Groceries</SelectItem>
+                    <SelectItem value="beauty">Hair & Beauty</SelectItem>
+                    <SelectItem value="tech">Tech</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
