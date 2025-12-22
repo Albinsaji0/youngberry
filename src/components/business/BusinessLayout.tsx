@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
-import { Package, BarChart3, QrCode, Settings, Zap, Loader2, LogOut, Calculator, HelpCircle, Receipt, UtensilsCrossed, Ticket, Menu, User, ImageIcon } from "lucide-react";
+import { Package, BarChart3, Settings, Zap, Loader2, LogOut, Calculator, HelpCircle, Menu, User, ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   Sheet,
@@ -87,23 +87,19 @@ export function BusinessLayout() {
     navigate("/login");
   };
 
-  // Bottom tab items (main 4 sections)
+  // Bottom tab items (main sections)
   const bottomTabItems = useMemo(() => {
     return [
       { label: "Deals", path: "/business/dashboard", icon: Package },
-      { label: "Menu", path: "/business/menu", icon: UtensilsCrossed },
-      { label: "Redemptions", path: "/business/redemptions", icon: Receipt },
-      { label: "QR & Codes", path: "/business/qr", icon: QrCode },
+      { label: "Posts", path: "/business/posts", icon: ImageIcon },
+      { label: "Insights", path: "/business/insights", icon: BarChart3 },
     ];
   }, []);
 
   // All navigation items (for hamburger menu - excluding bottom tab items)
   const navItems = useMemo(() => {
     return [
-      { label: "Posts", path: "/business/posts", icon: ImageIcon },
-      { label: "Loyalty", path: "/business/loyalty", icon: Ticket },
       { label: "Boosts", path: "/business/boosts", icon: Zap },
-      { label: "Insights", path: "/business/insights", icon: BarChart3 },
       { label: "Tools", path: "/business/tools", icon: Calculator },
       { label: "Support", path: "/business/support", icon: HelpCircle },
       { label: "Settings", path: "/business/settings", icon: Settings }
