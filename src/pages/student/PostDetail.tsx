@@ -483,69 +483,8 @@ export default function PostDetailPage() {
             </div>
           </div>
 
-          {/* Deal CTA */}
-          {post.deal && (
-            <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-primary/5 to-primary/10 shadow-lg shadow-primary/5">
-              <CardContent className="p-4 space-y-4">
-                <div className="flex items-start gap-3">
-                  {post.deal.deal_image_url ? (
-                    <img
-                      src={post.deal.deal_image_url}
-                      alt={post.deal.title}
-                      className="h-20 w-20 rounded-xl object-cover shadow-sm"
-                    />
-                  ) : (
-                    <div className="h-20 w-20 rounded-xl bg-primary/10 flex items-center justify-center">
-                      <Tag className="h-8 w-8 text-primary/50" />
-                    </div>
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <Tag className="h-4 w-4 text-primary" />
-                      <span className="text-xs font-semibold text-primary uppercase tracking-wide">
-                        Deal Attached
-                      </span>
-                    </div>
-                    <p className="font-semibold text-lg line-clamp-2 leading-tight">{post.deal.title}</p>
-                    {(post.deal.discount_percent || post.deal.discount_amount) && (
-                      <Badge className="mt-2 bg-primary/20 text-primary border-0 font-semibold">
-                        {post.deal.discount_percent
-                          ? `${post.deal.discount_percent}% off`
-                          : `£${post.deal.discount_amount} off`}
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-                <Link to={`/student/deals/${post.deal.id}`} className="block">
-                  <Button 
-                    className="w-full gap-2 h-12 text-base font-semibold rounded-2xl shadow-md transition-all duration-200 active:scale-[0.98]"
-                    size="lg"
-                  >
-                    Take me to the deal
-                    <ArrowRight className="h-5 w-5" />
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
-          )}
         </div>
       </div>
-
-      {/* Sticky Deal CTA (if deal exists and scrolled past) */}
-      {post.deal && (
-        <div className="fixed bottom-16 left-0 right-0 p-3 bg-background/95 backdrop-blur-sm border-t z-40 max-w-lg mx-auto">
-          <Link to={`/student/deals/${post.deal.id}`} className="block">
-            <Button 
-              className="w-full gap-2 h-12 text-base font-semibold rounded-2xl shadow-lg transition-all duration-200 active:scale-[0.98]"
-              size="lg"
-            >
-              <Tag className="h-5 w-5" />
-              View Deal
-              <ArrowRight className="h-5 w-5" />
-            </Button>
-          </Link>
-        </div>
-      )}
 
       <BottomNav />
     </div>
