@@ -1,6 +1,6 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Lightbulb, TrendingUp, Image, Target } from "lucide-react";
+import { Lightbulb, Image, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 
@@ -11,7 +11,6 @@ interface Business {
 interface Deal {
   id: string;
   view_count: number;
-  redemption_count: number;
 }
 
 interface DashboardTipsProps {
@@ -40,18 +39,6 @@ export function DashboardTips({ business, deals }: DashboardTipsProps) {
       title: "Add your logo",
       description: "Businesses with logos get 3x more visibility. Add yours now to stand out to students.",
       action: { label: "Add Logo", onClick: () => navigate("/business/settings") },
-    });
-  }
-
-  // High views, low redemptions
-  const totalViews = deals.reduce((sum, d) => sum + d.view_count, 0);
-  const totalRedemptions = deals.reduce((sum, d) => sum + d.redemption_count, 0);
-  if (totalViews > 50 && totalRedemptions / totalViews < 0.05) {
-    tips.push({
-      icon: TrendingUp,
-      title: "Boost your redemption rate",
-      description: "You're getting views but few redemptions. Try a stronger discount, clearer terms, or boost your best-performing deal.",
-      action: { label: "View Insights", onClick: () => navigate("/business/insights") },
     });
   }
 

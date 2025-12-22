@@ -4,15 +4,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Users, Briefcase, ShoppingBag, Eye, TrendingUp, Shield } from "lucide-react";
+import { Users, Briefcase, ShoppingBag, Eye, Heart, FileText, Shield } from "lucide-react";
 
 type Stats = {
   students: number;
   businesses: number;
   admins: number;
   activeDeals: number;
-  totalRedemptions: number;
-  totalViews: number;
+  totalPosts: number;
+  totalReactions: number;
 };
 
 export default function AdminDashboard() {
@@ -21,8 +21,8 @@ export default function AdminDashboard() {
     businesses: 0, 
     admins: 0,
     activeDeals: 0,
-    totalRedemptions: 0,
-    totalViews: 0
+    totalPosts: 0,
+    totalReactions: 0
   });
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -36,27 +36,34 @@ export default function AdminDashboard() {
 
     const { data: deals } = await supabase
       .from("deal")
-      .select("state, redemption_count, view_count");
+      .select("state");
+
+    // Get total posts count
+    const { count: postsCount } = await supabase
+      .from("merchant_post")
+      .select("*", { count: "exact", head: true });
+
+    // Get total reactions count
+    const { count: reactionsCount } = await supabase
+      .from("post_reaction")
+      .select("*", { count: "exact", head: true });
 
     if (roles) {
       const activeDealsCount = deals?.filter(d => d.state === "active").length || 0;
-      const totalRedemptions = deals?.reduce((sum, d) => sum + d.redemption_count, 0) || 0;
-      const totalViews = deals?.reduce((sum, d) => sum + d.view_count, 0) || 0;
 
       setStats({
         students: roles.filter((r) => r.role === "student").length,
         businesses: roles.filter((r) => r.role === "business").length,
         admins: roles.filter((r) => r.role === "admin").length,
         activeDeals: activeDealsCount,
-        totalRedemptions,
-        totalViews
+        totalPosts: postsCount || 0,
+        totalReactions: reactionsCount || 0
       });
     }
   };
 
   const handleLogout = async () => {
     try {
-      // Track logout event
       import("@/lib/eventTracking").then(({ trackEvent }) => {
         trackEvent({
           eventType: "user_login",
@@ -64,10 +71,7 @@ export default function AdminDashboard() {
         });
       });
 
-      // Sign out from Supabase
       await supabase.auth.signOut();
-      
-      // Clear any local state
       sessionStorage.clear();
       
       toast({ 
@@ -75,7 +79,6 @@ export default function AdminDashboard() {
         description: "See you next time!"
       });
       
-      // Redirect to login
       navigate("/login");
     } catch (error) {
       console.error("Logout error:", error);
@@ -97,8 +100,9 @@ export default function AdminDashboard() {
           </Button>
         </div>
 
+        {/* User Stats */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card>
+          <Card className="hover:shadow-md transition-shadow">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Students</CardTitle>
               <Users className="h-4 w-4 text-muted-foreground" />
@@ -110,7 +114,7 @@ export default function AdminDashboard() {
               </p>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="hover:shadow-md transition-shadow">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Businesses</CardTitle>
               <Briefcase className="h-4 w-4 text-muted-foreground" />
@@ -122,7 +126,7 @@ export default function AdminDashboard() {
               </p>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="hover:shadow-md transition-shadow">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Admins</CardTitle>
               <Shield className="h-4 w-4 text-muted-foreground" />
@@ -136,8 +140,9 @@ export default function AdminDashboard() {
           </Card>
         </div>
 
+        {/* Engagement Stats */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card>
+          <Card className="hover:shadow-md transition-shadow">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Active Deals</CardTitle>
               <ShoppingBag className="h-4 w-4 text-muted-foreground" />
@@ -147,29 +152,32 @@ export default function AdminDashboard() {
               <p className="text-xs text-muted-foreground">
                 Currently live deals
               </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Views</CardTitle>
-              <Eye className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.totalViews.toLocaleString()}</div>
-              <p className="text-xs text-muted-foreground">
-                All-time deal views
+              <p className="text-xs text-muted-foreground mt-1 italic">
+                Redeemed offline via student card
               </p>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="hover:shadow-md transition-shadow">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Redemptions</CardTitle>
-              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+              <CardTitle className="text-sm font-medium">Total Posts</CardTitle>
+              <FileText className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{stats.totalRedemptions.toLocaleString()}</div>
+              <div className="text-2xl font-bold">{stats.totalPosts.toLocaleString()}</div>
               <p className="text-xs text-muted-foreground">
-                All-time redemptions
+                Merchant posts created
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="hover:shadow-md transition-shadow">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Reactions</CardTitle>
+              <Heart className="h-4 w-4 text-pink-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stats.totalReactions.toLocaleString()}</div>
+              <p className="text-xs text-muted-foreground">
+                Student engagement on posts
               </p>
             </CardContent>
           </Card>
