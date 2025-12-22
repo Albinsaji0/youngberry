@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { MapPin, Play, Tag, Heart, Flame, Star, ThumbsUp, PartyPopper, Cookie, RefreshCw, Loader2, ArrowRight } from "lucide-react";
+import { MapPin, Play, Tag, Heart, Flame, Star, ThumbsUp, PartyPopper, Cookie, RefreshCw, Loader2, ArrowRight, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationBell } from "@/components/student/NotificationBell";
@@ -12,6 +12,8 @@ import { NotificationDrawer } from "@/components/student/NotificationDrawer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatDistanceToNow } from "date-fns";
+import { TrendingSection } from "@/components/student/TrendingSection";
+import { StudentIdentityBanner } from "@/components/student/StudentIdentityBanner";
 
 interface MerchantPost {
   id: string;
@@ -331,6 +333,16 @@ export default function StudentHome() {
 
       {/* Feed */}
       <div className="max-w-lg mx-auto px-4 py-4 space-y-4">
+        {/* Student Identity Banner */}
+        {userCity && !loading && (
+          <StudentIdentityBanner city={userCity} />
+        )}
+
+        {/* Trending Section */}
+        {userCity && !loading && (
+          <TrendingSection userCity={userCity} type="posts" />
+        )}
+
         {loading ? (
           <>
             <PostSkeleton />
@@ -442,8 +454,9 @@ export default function StudentHome() {
                     ))}
                   </div>
                   {post.reaction_count > 0 && (
-                    <span className="text-xs text-muted-foreground">
-                      {post.reaction_count} reaction{post.reaction_count !== 1 ? "s" : ""}
+                    <span className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Users className="h-3 w-3" />
+                      {post.reaction_count} student{post.reaction_count !== 1 ? "s" : ""} reacted
                     </span>
                   )}
                 </div>
