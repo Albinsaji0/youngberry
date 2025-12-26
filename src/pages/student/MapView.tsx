@@ -62,8 +62,18 @@ export default function MapView() {
         </div>
       </div>
 
+      {/* Live Energy Indicator */}
+      <div className="fixed top-[7.5rem] left-0 right-0 z-10 px-4 py-2">
+        <p className="text-xs text-muted-foreground/80 text-center">
+          {activeMoment 
+            ? `🔥 18 students nearby are ${MOMENTS.find(m => m.id === activeMoment)?.label || 'active'}`
+            : "👀 A lot happening nearby right now"
+          }
+        </p>
+      </div>
+
       {/* Map Placeholder - Full Screen */}
-      <main className="flex-1 pt-28 pb-20 relative overflow-hidden">
+      <main className="flex-1 pt-36 pb-20 relative overflow-hidden">
         {/* Subtle Grid Pattern Background */}
         <div 
           className="absolute inset-0 bg-muted"
