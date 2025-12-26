@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Input } from "@/components/ui/input";
 import { 
   UserPlus, 
   Users, 
@@ -13,6 +14,8 @@ import {
   Loader2, 
   Check, 
   X,
+  AtSign,
+  AlertCircle,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -60,6 +63,10 @@ export function MapFriendsPanel({ open, onOpenChange, onFriendSelect }: MapFrien
   const [myUsername, setMyUsername] = useState<string | null>(null);
   const [selectedFriend, setSelectedFriend] = useState<Friend | null>(null);
   const [sendingRequest, setSendingRequest] = useState(false);
+  const [editingUsername, setEditingUsername] = useState(false);
+  const [newUsername, setNewUsername] = useState("");
+  const [savingUsername, setSavingUsername] = useState(false);
+  const [usernameError, setUsernameError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -298,6 +305,45 @@ export function MapFriendsPanel({ open, onOpenChange, onFriendSelect }: MapFrien
     fetchData();
   };
 
+  const handleSaveUsername = async () => {
+    const trimmed = newUsername.trim().toLowerCase();
+    
+    // Validate format
+    if (!/^[a-z0-9_]{3,20}$/.test(trimmed)) {
+      setUsernameError("3-20 characters, lowercase letters, numbers, and underscores only");
+      return;
+    }
+
+    setSavingUsername(true);
+    setUsernameError(null);
+
+    try {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ username: trimmed })
+        .eq("user_id", currentUserId);
+
+      if (error) {
+        if (error.message.includes("Username can only be set once")) {
+          setUsernameError("Username can only be set once");
+        } else {
+          throw error;
+        }
+        return;
+      }
+
+      setMyUsername(trimmed);
+      setEditingUsername(false);
+      setNewUsername("");
+      toast.success("Username saved!");
+    } catch (err) {
+      console.error("Error saving username:", err);
+      toast.error("Failed to save username");
+    } finally {
+      setSavingUsername(false);
+    }
+  };
+
   if (selectedFriend) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
@@ -324,6 +370,90 @@ export function MapFriendsPanel({ open, onOpenChange, onFriendSelect }: MapFrien
 
         <ScrollArea className="h-[calc(85vh-100px)]">
           <div className="space-y-6 pb-8">
+            {/* Username Section */}
+            <div className="space-y-3">
+              <h3 className="font-semibold text-foreground flex items-center gap-2">
+                <AtSign className="h-4 w-4" />
+                Your Username
+              </h3>
+              
+              {!myUsername && !editingUsername ? (
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="h-4 w-4 text-amber-500 mt-0.5 shrink-0" />
+                    <div className="space-y-2 flex-1">
+                      <p className="text-sm text-foreground">
+                        Set a username so friends can find you
+                      </p>
+                      <Button
+                        size="sm"
+                        onClick={() => setEditingUsername(true)}
+                      >
+                        Set Username
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ) : editingUsername ? (
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">@</span>
+                      <Input
+                        value={newUsername}
+                        onChange={(e) => {
+                          setNewUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""));
+                          setUsernameError(null);
+                        }}
+                        placeholder="username"
+                        className="pl-8"
+                        maxLength={20}
+                      />
+                    </div>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => {
+                        setEditingUsername(false);
+                        setNewUsername("");
+                        setUsernameError(null);
+                      }}
+                      disabled={savingUsername}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      onClick={handleSaveUsername}
+                      disabled={savingUsername || !newUsername.trim()}
+                    >
+                      {savingUsername ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Check className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </div>
+                  {usernameError && (
+                    <p className="text-xs text-destructive">{usernameError}</p>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    3-20 characters, lowercase letters, numbers, and underscores only
+                  </p>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between p-3 rounded-xl bg-muted/50">
+                  <div className="flex items-center gap-2">
+                    <span className="text-foreground font-medium">@{myUsername}</span>
+                    <Badge variant="secondary" className="text-xs">Set</Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Cannot be changed
+                  </p>
+                </div>
+              )}
+            </div>
+
             {/* Friend Requests Section */}
             {requests.length > 0 && (
               <div className="space-y-3">
