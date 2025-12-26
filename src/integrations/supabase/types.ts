@@ -95,27 +95,6 @@ export type Database = {
         }
         Relationships: []
       }
-      blocked_friend: {
-        Row: {
-          blocked_user_id: string
-          created_at: string
-          id: string
-          user_id: string
-        }
-        Insert: {
-          blocked_user_id: string
-          created_at?: string
-          id?: string
-          user_id: string
-        }
-        Update: {
-          blocked_user_id?: string
-          created_at?: string
-          id?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       boost_transaction: {
         Row: {
           amount_paid: number | null
@@ -821,54 +800,6 @@ export type Database = {
           },
         ]
       }
-      friend_request: {
-        Row: {
-          created_at: string
-          id: string
-          receiver_user_id: string
-          sender_user_id: string
-          status: Database["public"]["Enums"]["friend_request_status"]
-          updated_at: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          receiver_user_id: string
-          sender_user_id: string
-          status?: Database["public"]["Enums"]["friend_request_status"]
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          receiver_user_id?: string
-          sender_user_id?: string
-          status?: Database["public"]["Enums"]["friend_request_status"]
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      friendship: {
-        Row: {
-          created_at: string
-          id: string
-          user_id_a: string
-          user_id_b: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          user_id_a: string
-          user_id_b: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          user_id_a?: string
-          user_id_b?: string
-        }
-        Relationships: []
-      }
       global_settings: {
         Row: {
           description: string | null
@@ -1180,64 +1111,40 @@ export type Database = {
       }
       profiles: {
         Row: {
-          approximate_lat: number | null
-          approximate_lng: number | null
-          avatar_url: string | null
           created_at: string
           email: string
-          friend_code: string | null
           id: string
           is_suspended: boolean
-          last_active_at: string | null
           phone_number: string | null
-          share_location_with_friends: boolean | null
-          show_on_map: boolean | null
           suspended_at: string | null
           suspended_reason: string | null
           university: string | null
           updated_at: string
           user_id: string
-          username: string | null
         }
         Insert: {
-          approximate_lat?: number | null
-          approximate_lng?: number | null
-          avatar_url?: string | null
           created_at?: string
           email: string
-          friend_code?: string | null
           id?: string
           is_suspended?: boolean
-          last_active_at?: string | null
           phone_number?: string | null
-          share_location_with_friends?: boolean | null
-          show_on_map?: boolean | null
           suspended_at?: string | null
           suspended_reason?: string | null
           university?: string | null
           updated_at?: string
           user_id: string
-          username?: string | null
         }
         Update: {
-          approximate_lat?: number | null
-          approximate_lng?: number | null
-          avatar_url?: string | null
           created_at?: string
           email?: string
-          friend_code?: string | null
           id?: string
           is_suspended?: boolean
-          last_active_at?: string | null
           phone_number?: string | null
-          share_location_with_friends?: boolean | null
-          show_on_map?: boolean | null
           suspended_at?: string | null
           suspended_reason?: string | null
           university?: string | null
           updated_at?: string
           user_id?: string
-          username?: string | null
         }
         Relationships: []
       }
@@ -1492,8 +1399,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      accept_friend_request: { Args: { request_id: string }; Returns: boolean }
-      generate_friend_code: { Args: never; Returns: string }
       get_category_config: {
         Args: { p_category: string }
         Returns: {
@@ -1514,28 +1419,9 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      get_user_by_friend_code: {
-        Args: { code: string }
-        Returns: {
-          avatar_url: string
-          user_id: string
-          username: string
-        }[]
-      }
       get_user_role: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"]
-      }
-      get_visible_friends: {
-        Args: never
-        Returns: {
-          approximate_lat: number
-          approximate_lng: number
-          avatar_url: string
-          last_active_at: string
-          user_id: string
-          username: string
-        }[]
       }
       has_role: {
         Args: {
@@ -1563,19 +1449,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      search_users_by_username: {
-        Args: { search_term: string }
-        Returns: {
-          avatar_url: string
-          user_id: string
-          username: string
-        }[]
-      }
     }
     Enums: {
       app_role: "student" | "business" | "admin" | "customer"
       deal_state: "draft" | "scheduled" | "active" | "paused" | "expired"
-      friend_request_status: "pending" | "accepted" | "declined" | "cancelled"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1705,7 +1582,6 @@ export const Constants = {
     Enums: {
       app_role: ["student", "business", "admin", "customer"],
       deal_state: ["draft", "scheduled", "active", "paused", "expired"],
-      friend_request_status: ["pending", "accepted", "declined", "cancelled"],
     },
   },
 } as const
