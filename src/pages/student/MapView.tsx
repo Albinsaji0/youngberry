@@ -256,29 +256,29 @@ export default function StudentMapView() {
         />
         <MapController center={userLocation ? [userLocation.lat, userLocation.lng] : null} />
         {userLocation && (
-          <>
-            <Circle
-              center={[userLocation.lat, userLocation.lng]}
-              radius={100}
-              pathOptions={{
-                color: "hsl(var(--primary))",
-                fillColor: "hsl(var(--primary))",
-                fillOpacity: 0.1,
-                weight: 1,
-                opacity: 0.3,
-              }}
-            />
-            <CircleMarker
-              center={[userLocation.lat, userLocation.lng]}
-              radius={8}
-              pathOptions={{
-                color: "white",
-                fillColor: "hsl(var(--primary))",
-                fillOpacity: 1,
-                weight: 3,
-              }}
-            />
-          </>
+          <Circle
+            center={[userLocation.lat, userLocation.lng]}
+            radius={100}
+            pathOptions={{
+              color: "hsl(var(--primary))",
+              fillColor: "hsl(var(--primary))",
+              fillOpacity: 0.1,
+              weight: 1,
+              opacity: 0.3,
+            }}
+          />
+        )}
+        {userLocation && (
+          <CircleMarker
+            center={[userLocation.lat, userLocation.lng]}
+            radius={8}
+            pathOptions={{
+              color: "white",
+              fillColor: "hsl(var(--primary))",
+              fillOpacity: 1,
+              weight: 3,
+            }}
+          />
         )}
         {mode === "friends" && friends.map((friend) => (
           <Marker
