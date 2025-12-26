@@ -1,102 +1,137 @@
-import { BottomNav } from "@/components/student/BottomNav";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
+import { MapContainer, TileLayer, useMap } from "react-leaflet";
+import "leaflet/dist/leaflet.css";
+import L from "leaflet";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { MapPin, Navigation, Search, ExternalLink, ArrowRight, Info } from "lucide-react";
-import { Link } from "react-router-dom";
-import { formatDistance, haversineDistanceMeters } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
-import { ListSkeleton } from "@/components/ui/list-skeleton";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { BottomNav } from "@/components/student/BottomNav";
+import { MapModeSwitcher, MapMode } from "@/components/student/map/MapModeSwitcher";
+import { FriendMarker, FriendBottomSheet, Friend } from "@/components/student/map/FriendMarker";
+import { PlaceMarker, PlaceBottomSheet, Place } from "@/components/student/map/PlaceMarker";
+import { PlacesList } from "@/components/student/map/PlacesList";
+import { LocationPrivacyToggle, LocationPrivacySheet } from "@/components/student/map/LocationPrivacyToggle";
+import { haversineDistanceMeters } from "@/lib/utils";
+import { ChevronUp, Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-interface Business {
-  id: string;
-  name: string;
-  category: string | null;
-  address: string | null;
-  city: string | null;
-  postcode: string | null;
-  postcode_area: string | null;
-  latitude: number | null;
-  longitude: number | null;
-  activeDealsCount: number;
-  topDeal?: string | null;
-  distance_meters?: number | null;
+// Fix Leaflet default marker icon issue
+delete (L.Icon.Default.prototype as any)._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon-2x.png",
+  iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png",
+  shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png",
+});
+
+// Component to handle map centering
+function MapController({ center }: { center: [number, number] | null }) {
+  const map = useMap();
+  
+  useEffect(() => {
+    if (center) {
+      map.flyTo(center, 14, { duration: 1 });
+    }
+  }, [center, map]);
+  
+  return null;
 }
 
+// Mock friends data for MVP (will be replaced with real data)
+const MOCK_FRIENDS: Friend[] = [
+  { id: "1", name: "Alex", avatarEmoji: "😎", moment: "coffee", lastActiveMinutes: 3, lat: 51.515, lng: -0.09 },
+  { id: "2", name: "Sam", avatarEmoji: "🤓", moment: "study", lastActiveMinutes: 15, lat: 51.512, lng: -0.095 },
+  { id: "3", name: "Jamie", avatarEmoji: "🎉", lastActiveMinutes: 45, lat: 51.518, lng: -0.085 },
+];
+
 export default function StudentMapView() {
-  const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [mode, setMode] = useState<MapMode>("friends");
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [friends] = useState<Friend[]>(MOCK_FRIENDS);
   const [loading, setLoading] = useState(true);
-  const [studentLocation, setStudentLocation] = useState<{ lat: number; lng: number } | null>(null);
-  const [locationDenied, setLocationDenied] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [isLocationSharing, setIsLocationSharing] = useState(false);
+  const [showPrivacySheet, setShowPrivacySheet] = useState(false);
+  const [selectedFriend, setSelectedFriend] = useState<Friend | null>(null);
+  const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
+  const [showPlacesList, setShowPlacesList] = useState(true);
+  const [activeMoment, setActiveMoment] = useState<string | null>(null);
+  const [mapCenter, setMapCenter] = useState<[number, number] | null>(null);
+
+  // Default center (London)
+  const defaultCenter: [number, number] = [51.515, -0.09];
 
   useEffect(() => {
-    fetchBusinesses();
-    // Attempt to get location automatically
-    handleUseLocation(true);
+    fetchPlaces();
+    getUserLocation();
   }, []);
 
-  useEffect(() => {
-    if (studentLocation && businesses.length > 0) {
-      const businessesWithDistance = businesses.map((business) => ({
-        ...business,
-        distance_meters: haversineDistanceMeters(
-          studentLocation.lat,
-          studentLocation.lng,
-          business.latitude,
-          business.longitude
-        ),
-      }));
-      businessesWithDistance.sort((a, b) => (a.distance_meters ?? Infinity) - (b.distance_meters ?? Infinity));
-      setBusinesses(businessesWithDistance);
-    }
-  }, [studentLocation]);
+  const getUserLocation = () => {
+    if (!navigator.geolocation) return;
 
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const loc = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        };
+        setUserLocation(loc);
+        setMapCenter([loc.lat, loc.lng]);
+      },
+      () => {
+        // Silently fail, use default center
+      }
+    );
+  };
 
-  const fetchBusinesses = async () => {
+  const fetchPlaces = async () => {
     setLoading(true);
     try {
       const { data: businessData, error } = await supabase
         .from("business")
-        .select("id, name, category, address, city, postcode, postcode_area, latitude, longitude");
+        .select("id, name, category, address, city, postcode, latitude, longitude, logo_url");
 
       if (error) throw error;
 
-      // Fetch deal counts and top deal for each business
-      const businessesWithDeals = await Promise.all(
-        (businessData || []).map(async (business) => {
-          const { data: deals, count } = await supabase
-            .from("deal")
-            .select("*", { count: 'exact' })
-            .eq("business_id", business.id)
-            .eq("status", "active")
-            .order("is_boosted", { ascending: false })
-            .order("created_at", { ascending: false })
-            .limit(1);
+      // Fetch deal counts for each business
+      const placesWithDeals = await Promise.all(
+        (businessData || [])
+          .filter(b => b.latitude && b.longitude)
+          .map(async (business) => {
+            const { data: deals, count } = await supabase
+              .from("deal")
+              .select("*", { count: "exact" })
+              .eq("business_id", business.id)
+              .eq("status", "active")
+              .order("is_boosted", { ascending: false })
+              .limit(1);
 
-          const topDeal = deals && deals.length > 0 
-            ? `${deals[0].discount_percent ? `${deals[0].discount_percent}% off` : deals[0].discount_amount ? `£${deals[0].discount_amount} off` : deals[0].title}`
-            : null;
+            const topDeal = deals?.[0]
+              ? deals[0].discount_percent
+                ? `${deals[0].discount_percent}% off`
+                : deals[0].discount_amount
+                ? `£${deals[0].discount_amount} off`
+                : deals[0].title
+              : null;
 
-          return {
-            ...business,
-            activeDealsCount: count || 0,
-            topDeal,
-          };
-        })
+            return {
+              id: business.id,
+              name: business.name,
+              category: business.category || "other",
+              address: [business.address, business.city, business.postcode].filter(Boolean).join(", "),
+              lat: business.latitude!,
+              lng: business.longitude!,
+              logoUrl: business.logo_url || undefined,
+              activeDealsCount: count || 0,
+              topDeal: topDeal || undefined,
+            } as Place;
+          })
       );
 
-      setBusinesses(businessesWithDeals.filter((b) => b.activeDealsCount > 0));
+      setPlaces(placesWithDeals.filter((p) => p.activeDealsCount > 0));
     } catch (error) {
-      console.error("Error fetching businesses:", error);
+      console.error("Error fetching places:", error);
       toast({
         title: "Error",
-        description: "Couldn't load businesses",
+        description: "Couldn't load places",
         variant: "destructive",
       });
     } finally {
@@ -104,279 +139,188 @@ export default function StudentMapView() {
     }
   };
 
-  const handleUseLocation = (silent = false) => {
-    if (!navigator.geolocation) {
-      if (!silent) {
-        toast({
-          title: "Location not supported",
-          description: "Your browser doesn't support location services.",
-          variant: "destructive",
-        });
-      }
-      setLocationDenied(true);
-      return;
-    }
+  // Sort places by distance if user location is available
+  const sortedPlaces = useMemo(() => {
+    if (!userLocation) return places;
 
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setStudentLocation({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-        });
-        setLocationDenied(false);
-        if (!silent) {
-          toast({
-            title: "Location set",
-            description: "Now showing businesses near you.",
-          });
-        }
-      },
-      (error) => {
-        setLocationDenied(true);
-        if (!silent) {
-          toast({
-            title: "Couldn't get location",
-            description: "Please enable location services.",
-            variant: "destructive",
-          });
-        }
-      }
-    );
+    return [...places]
+      .map((place) => ({
+        ...place,
+        distance: haversineDistanceMeters(userLocation.lat, userLocation.lng, place.lat, place.lng),
+      }))
+      .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
+  }, [places, userLocation]);
+
+  // Filter friends by moment and activity
+  const visibleFriends = useMemo(() => {
+    return friends.filter((f) => f.lastActiveMinutes <= 60);
+  }, [friends]);
+
+  // Highlight friends/places based on active moment
+  const highlightedPlaces = useMemo(() => {
+    if (!activeMoment) return [];
+    const momentToCategory: Record<string, string[]> = {
+      coffee: ["cafe", "coffee"],
+      food: ["food", "restaurant"],
+      party: ["nightlife", "bar"],
+      study: ["cafe", "library"],
+    };
+    const categories = momentToCategory[activeMoment] || [];
+    return places.filter((p) => categories.includes(p.category.toLowerCase())).map((p) => p.id);
+  }, [activeMoment, places]);
+
+  const handleSelectPlace = (place: Place) => {
+    setSelectedPlace(place);
+    setMapCenter([place.lat, place.lng]);
   };
 
-  const openInGoogleMaps = (business: Business) => {
-    if (business.latitude && business.longitude) {
-      window.open(
-        `https://www.google.com/maps/search/?api=1&query=${business.latitude},${business.longitude}`,
-        '_blank'
-      );
-    } else if (business.address || business.postcode) {
-      const query = encodeURIComponent(
-        `${business.address || ''} ${business.city || ''} ${business.postcode || ''}`.trim()
-      );
-      window.open(`https://www.google.com/maps/search/?api=1&query=${query}`, '_blank');
+  const handleLocationSharingToggle = (sharing: boolean) => {
+    setIsLocationSharing(sharing);
+    if (sharing) {
+      toast({
+        title: "Location sharing enabled",
+        description: "Friends can now see your approximate area",
+      });
+    } else {
+      toast({
+        title: "Location sharing disabled",
+        description: "You're now hidden from the map",
+      });
     }
   };
-
-  const filteredBusinesses = businesses.filter((business) =>
-    business.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    business.category.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const groupedByDistance = studentLocation
-    ? [
-        { label: "Very Close (< 500m)", businesses: filteredBusinesses.filter(b => (b.distance_meters ?? Infinity) < 500) },
-        { label: "Walking Distance (500m - 1km)", businesses: filteredBusinesses.filter(b => (b.distance_meters ?? Infinity) >= 500 && (b.distance_meters ?? Infinity) < 1000) },
-        { label: "Nearby (1km - 3km)", businesses: filteredBusinesses.filter(b => (b.distance_meters ?? Infinity) >= 1000 && (b.distance_meters ?? Infinity) < 3000) },
-        { label: "Further Away (> 3km)", businesses: filteredBusinesses.filter(b => (b.distance_meters ?? Infinity) >= 3000) },
-      ].filter(group => group.businesses.length > 0)
-    : [];
 
   return (
-    <div className="min-h-screen bg-background pb-20">
-      <div className="max-w-5xl mx-auto px-4 py-6">
-        {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold mb-2">Nearby Businesses</h1>
-          <Alert className="bg-muted/50 border-muted">
-            <Info className="h-4 w-4" />
-            <AlertDescription>
-              Interactive map view coming soon. For now, explore businesses with Youngberry deals near you.
-            </AlertDescription>
-          </Alert>
-        </div>
+    <div className="fixed inset-0 bg-background">
+      {/* Map */}
+      <MapContainer
+        center={userLocation ? [userLocation.lat, userLocation.lng] : defaultCenter}
+        zoom={14}
+        style={{ height: "100%", width: "100%" }}
+        zoomControl={false}
+      >
+        <TileLayer
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+        />
+        <MapController center={mapCenter} />
 
-        {/* Search */}
-        <div className="space-y-3 mb-6">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Search businesses..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10"
+        {/* Friends Mode */}
+        {mode === "friends" &&
+          visibleFriends.map((friend) => (
+            <FriendMarker
+              key={friend.id}
+              friend={friend}
+              isGlowing={activeMoment ? friend.moment === activeMoment : false}
+              onSelect={(f) => setSelectedFriend(f)}
             />
+          ))}
+
+        {/* Places Mode */}
+        {mode === "places" &&
+          sortedPlaces.map((place) => (
+            <PlaceMarker
+              key={place.id}
+              place={place}
+              isHighlighted={highlightedPlaces.includes(place.id)}
+              onSelect={handleSelectPlace}
+            />
+          ))}
+      </MapContainer>
+
+      {/* Loading overlay */}
+      {loading && (
+        <div className="absolute inset-0 bg-background/50 flex items-center justify-center z-[500]">
+          <div className="bg-card rounded-2xl p-6 shadow-xl flex items-center gap-3">
+            <Loader2 className="w-5 h-5 animate-spin text-primary" />
+            <span className="text-foreground font-medium">Loading map...</span>
           </div>
-
-          {!studentLocation && !locationDenied && (
-            <Button
-              variant="outline"
-              onClick={() => handleUseLocation(false)}
-              className="w-full"
-            >
-              <Navigation className="h-4 w-4 mr-2" />
-              Use my location to see distances
-            </Button>
-          )}
-
-          {locationDenied && (
-            <Alert variant="default">
-              <MapPin className="h-4 w-4" />
-              <AlertDescription>
-                We couldn't access your location. Showing businesses by area instead.
-              </AlertDescription>
-            </Alert>
-          )}
         </div>
+      )}
 
-        {/* Loading State */}
-        {loading && <ListSkeleton count={5} showHeader={false} />}
+      {/* Location Privacy Toggle (Friends mode only) */}
+      {mode === "friends" && (
+        <LocationPrivacyToggle
+          isSharing={isLocationSharing}
+          onToggle={() => setShowPrivacySheet(true)}
+        />
+      )}
 
-        {/* Empty State */}
-        {!loading && filteredBusinesses.length === 0 && (
-          <EmptyState
-            icon={<MapPin className="h-12 w-12" />}
-            title="No Youngberry deals near you yet"
-            description="Try changing your area or check back soon for new businesses."
-          />
-        )}
-
-        {/* Business List - With Location */}
-        {!loading && filteredBusinesses.length > 0 && studentLocation && (
-          <div className="space-y-6">
-            {groupedByDistance.map((group) => (
-              <div key={group.label}>
-                <h2 className="text-lg font-semibold mb-3 flex items-center gap-2 text-foreground">
-                  <MapPin className="h-5 w-5 text-primary" />
-                  {group.label}
-                </h2>
-                <div className="space-y-3">
-                  {group.businesses.map((business) => (
-                    <Card key={business.id} className="hover:shadow-md transition-shadow">
-                      <CardHeader className="pb-3">
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-lg mb-1">{business.name}</h3>
-                            <p className="text-sm text-muted-foreground mb-2">
-                              {business.postcode_area && `${business.postcode_area} • `}
-                              {business.address && `${business.address}, `}
-                              {business.city && `${business.city} `}
-                              {business.postcode}
-                            </p>
-                            <div className="flex gap-2 mb-3">
-                              <Badge variant="secondary">{business.category || "General"}</Badge>
-                              <Badge variant="outline">
-                                {business.activeDealsCount} deal{business.activeDealsCount !== 1 ? 's' : ''}
-                              </Badge>
-                            </div>
-                            {business.topDeal && (
-                              <p className="text-sm font-medium text-primary">
-                                💰 {business.topDeal}
-                              </p>
-                            )}
-                          </div>
-                          {business.distance_meters !== null && business.distance_meters !== undefined && (
-                            <div className="text-right ml-4">
-                              <p className="text-sm font-semibold text-primary">
-                                {formatDistance(business.distance_meters)}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      </CardHeader>
-                      <CardContent className="pt-0">
-                        <div className="flex gap-2">
-                          <Button
-                            variant="default"
-                            size="sm"
-                            asChild
-                            className="flex-1"
-                          >
-                            <Link to={`/student/deal/${business.id}`}>
-                              View Deals
-                              <ArrowRight className="h-4 w-4 ml-1" />
-                            </Link>
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              openInGoogleMaps(business);
-                            }}
-                          >
-                            <ExternalLink className="h-4 w-4 mr-1" />
-                            Maps
-                          </Button>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
+      {/* Places List (Places mode only) */}
+      {mode === "places" && !selectedPlace && (
+        <div className="fixed bottom-36 inset-x-0 z-[900]">
+          <div className="max-w-lg mx-auto">
+            <button
+              onClick={() => setShowPlacesList(!showPlacesList)}
+              className="w-full bg-card rounded-t-2xl shadow-xl p-3 flex items-center justify-center"
+            >
+              <ChevronUp
+                className={cn(
+                  "w-5 h-5 text-muted-foreground transition-transform",
+                  showPlacesList && "rotate-180"
+                )}
+              />
+            </button>
+            {showPlacesList && (
+              <div className="bg-card shadow-xl rounded-b-2xl">
+                <PlacesList
+                  places={sortedPlaces}
+                  selectedPlaceId={selectedPlace?.id}
+                  onSelectPlace={handleSelectPlace}
+                />
               </div>
-            ))}
+            )}
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Business List - Without Location */}
-        {!loading && filteredBusinesses.length > 0 && !studentLocation && (
-          <div className="space-y-3">
-            {filteredBusinesses
-              .sort((a, b) => {
-                // Sort by postcode_area, then name
-                const areaA = a.postcode_area || '';
-                const areaB = b.postcode_area || '';
-                if (areaA !== areaB) return areaA.localeCompare(areaB);
-                return a.name.localeCompare(b.name);
-              })
-              .map((business) => (
-                <Card key={business.id} className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <div>
-                      <h3 className="font-semibold text-lg mb-1">{business.name}</h3>
-                      <p className="text-sm text-muted-foreground mb-2">
-                        {business.postcode_area && `${business.postcode_area} • `}
-                        {business.address && `${business.address}, `}
-                        {business.city && `${business.city} `}
-                        {business.postcode}
-                      </p>
-                      <div className="flex gap-2 mb-3">
-                        <Badge variant="secondary">{business.category || "General"}</Badge>
-                        <Badge variant="outline">
-                          {business.activeDealsCount} deal{business.activeDealsCount !== 1 ? 's' : ''}
-                        </Badge>
-                      </div>
-                      {business.topDeal && (
-                        <p className="text-sm font-medium text-primary">
-                          💰 {business.topDeal}
-                        </p>
-                      )}
-                    </div>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <div className="flex gap-2">
-                      <Button
-                        variant="default"
-                        size="sm"
-                        asChild
-                        className="flex-1"
-                      >
-                        <Link to={`/student/deal/${business.id}`}>
-                          View Deals
-                          <ArrowRight className="h-4 w-4 ml-1" />
-                        </Link>
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          openInGoogleMaps(business);
-                        }}
-                      >
-                        <ExternalLink className="h-4 w-4 mr-1" />
-                        Maps
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-          </div>
-        )}
-      </div>
+      {/* Mode Switcher */}
+      <MapModeSwitcher mode={mode} onModeChange={setMode} />
 
+      {/* Bottom Nav */}
       <BottomNav />
+
+      {/* Friend Bottom Sheet */}
+      {selectedFriend && (
+        <>
+          <div
+            className="fixed inset-0 bg-foreground/20 z-[999]"
+            onClick={() => setSelectedFriend(null)}
+          />
+          <FriendBottomSheet
+            friend={selectedFriend}
+            onClose={() => setSelectedFriend(null)}
+          />
+        </>
+      )}
+
+      {/* Place Bottom Sheet */}
+      {selectedPlace && (
+        <>
+          <div
+            className="fixed inset-0 bg-foreground/20 z-[999]"
+            onClick={() => setSelectedPlace(null)}
+          />
+          <PlaceBottomSheet
+            place={selectedPlace}
+            onClose={() => setSelectedPlace(null)}
+          />
+        </>
+      )}
+
+      {/* Privacy Settings Sheet */}
+      {showPrivacySheet && (
+        <>
+          <div
+            className="fixed inset-0 bg-foreground/20 z-[1000]"
+            onClick={() => setShowPrivacySheet(false)}
+          />
+          <LocationPrivacySheet
+            isSharing={isLocationSharing}
+            onToggle={handleLocationSharingToggle}
+            onClose={() => setShowPrivacySheet(false)}
+          />
+        </>
+      )}
     </div>
   );
 }
