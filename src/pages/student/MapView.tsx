@@ -244,7 +244,6 @@ export default function StudentMapView() {
 
   return (
     <div className="fixed inset-0 bg-background">
-      {/* Map */}
       <MapContainer
         center={userLocation ? [userLocation.lat, userLocation.lng] : defaultCenter}
         zoom={15}
@@ -256,8 +255,6 @@ export default function StudentMapView() {
           url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
         />
         <MapController center={userLocation ? [userLocation.lat, userLocation.lng] : null} />
-
-        {/* User's approximate location indicator */}
         {userLocation && (
           <>
             <Circle
@@ -283,8 +280,6 @@ export default function StudentMapView() {
             />
           </>
         )}
-
-        {/* Friend markers - only in friends mode */}
         {mode === "friends" && friends.map((friend) => (
           <Marker
             key={friend.user_id}
@@ -301,8 +296,6 @@ export default function StudentMapView() {
             }}
           />
         ))}
-
-        {/* Place markers - only in places mode */}
         {mode === "places" && places.map((place) => (
           <Marker
             key={place.id}
