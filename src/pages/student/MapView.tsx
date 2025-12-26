@@ -9,9 +9,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, Users, Store, Loader2, X, Tag, ChevronRight } from "lucide-react";
+import { MapPin, Users, Store, Loader2, X, Tag, ChevronRight, UserPlus } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
+import { MapFriendsPanel } from "@/components/student/map/MapFriendsPanel";
 
 // Fix Leaflet default marker icon issue
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -139,6 +140,7 @@ export default function StudentMapView() {
   const [places, setPlaces] = useState<Place[]>([]);
   const [selectedFriend, setSelectedFriend] = useState<VisibleFriend | null>(null);
   const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
+  const [friendsPanelOpen, setFriendsPanelOpen] = useState(false);
 
   // Default center (London)
   const defaultCenter: [number, number] = [51.515, -0.09];
@@ -326,9 +328,10 @@ export default function StudentMapView() {
         </div>
       )}
 
-      {/* Mode Switcher */}
+      {/* Top Controls */}
       {!loading && (
-        <div className="absolute top-4 inset-x-4 z-[400] flex justify-center">
+        <div className="absolute top-4 inset-x-4 z-[400] flex items-center justify-between gap-2">
+          {/* Mode Switcher */}
           <div className="bg-card/95 backdrop-blur-sm rounded-full p-1 shadow-lg border border-border/50 flex gap-1">
             <button
               onClick={() => {
@@ -371,6 +374,17 @@ export default function StudentMapView() {
               )}
             </button>
           </div>
+
+          {/* Friends Button */}
+          <Button
+            onClick={() => setFriendsPanelOpen(true)}
+            size="sm"
+            variant="outline"
+            className="bg-card/95 backdrop-blur-sm shadow-lg border-border/50 rounded-full h-10 px-4"
+          >
+            <UserPlus className="h-4 w-4 mr-2" />
+            Manage
+          </Button>
         </div>
       )}
 
@@ -520,6 +534,18 @@ export default function StudentMapView() {
           </div>
         </>
       )}
+
+      {/* Friends Panel */}
+      <MapFriendsPanel
+        open={friendsPanelOpen}
+        onOpenChange={(open) => {
+          setFriendsPanelOpen(open);
+          // Refresh friends data when panel closes
+          if (!open) {
+            fetchVisibleFriends();
+          }
+        }}
+      />
 
       {/* Bottom Nav */}
       <BottomNav />
