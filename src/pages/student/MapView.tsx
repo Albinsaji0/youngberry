@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { MapContainer, TileLayer, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
@@ -10,8 +10,10 @@ import { FriendMarker, FriendBottomSheet, Friend } from "@/components/student/ma
 import { PlaceMarker, PlaceBottomSheet, Place } from "@/components/student/map/PlaceMarker";
 import { PlacesList } from "@/components/student/map/PlacesList";
 import { LocationPrivacyToggle, LocationPrivacySheet } from "@/components/student/map/LocationPrivacyToggle";
+import { FriendsButton } from "@/components/student/friends/FriendsButton";
+import { useFriends } from "@/hooks/useFriends";
 import { haversineDistanceMeters } from "@/lib/utils";
-import { ChevronUp, Loader2 } from "lucide-react";
+import { ChevronUp, Loader2, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // Fix Leaflet default marker icon issue
@@ -35,20 +37,14 @@ function MapController({ center }: { center: [number, number] | null }) {
   return null;
 }
 
-// Mock friends data for MVP (will be replaced with real data)
-const MOCK_FRIENDS: Friend[] = [
-  { id: "1", name: "Alex", avatarEmoji: "😎", moment: "coffee", lastActiveMinutes: 3, lat: 51.515, lng: -0.09 },
-  { id: "2", name: "Sam", avatarEmoji: "🤓", moment: "study", lastActiveMinutes: 15, lat: 51.512, lng: -0.095 },
-  { id: "3", name: "Jamie", avatarEmoji: "🎉", lastActiveMinutes: 45, lat: 51.518, lng: -0.085 },
-];
+// Avatar emojis for friends without profile pictures
+const AVATAR_EMOJIS = ["😎", "🤓", "🎉", "🌟", "🔥", "💜", "🦄", "🌈", "⭐", "🎯"];
 
 export default function StudentMapView() {
   const [mode, setMode] = useState<MapMode>("friends");
   const [places, setPlaces] = useState<Place[]>([]);
-  const [friends] = useState<Friend[]>(MOCK_FRIENDS);
   const [loading, setLoading] = useState(true);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
-  const [isLocationSharing, setIsLocationSharing] = useState(false);
   const [showPrivacySheet, setShowPrivacySheet] = useState(false);
   const [selectedFriend, setSelectedFriend] = useState<Friend | null>(null);
   const [selectedPlace, setSelectedPlace] = useState<Place | null>(null);
@@ -56,13 +52,62 @@ export default function StudentMapView() {
   const [activeMoment, setActiveMoment] = useState<string | null>(null);
   const [mapCenter, setMapCenter] = useState<[number, number] | null>(null);
 
+  const {
+    friends: friendProfiles,
+    myProfile,
+    updatePrivacySettings,
+    updateLocation,
+  } = useFriends();
+
   // Default center (London)
   const defaultCenter: [number, number] = [51.515, -0.09];
+
+  // Convert friend profiles to Friend type for markers
+  const friends: Friend[] = useMemo(() => {
+    return friendProfiles.map((fp, index) => {
+      const minutesAgo = fp.last_active_at
+        ? Math.floor((Date.now() - new Date(fp.last_active_at).getTime()) / 60000)
+        : 999;
+
+      return {
+        id: fp.user_id,
+        name: fp.username || "Friend",
+        avatarEmoji: AVATAR_EMOJIS[index % AVATAR_EMOJIS.length],
+        avatarUrl: fp.avatar_url || undefined,
+        lastActiveMinutes: minutesAgo,
+        lat: fp.approximate_lat || 0,
+        lng: fp.approximate_lng || 0,
+      };
+    }).filter(f => f.lat !== 0 && f.lng !== 0);
+  }, [friendProfiles]);
 
   useEffect(() => {
     fetchPlaces();
     getUserLocation();
   }, []);
+
+  // Update location periodically if sharing is enabled
+  useEffect(() => {
+    if (!myProfile?.show_on_map || !myProfile?.share_location_with_friends) return;
+
+    const updateMyLocation = () => {
+      if (!navigator.geolocation) return;
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          updateLocation(position.coords.latitude, position.coords.longitude);
+        },
+        () => {
+          // Silently fail
+        }
+      );
+    };
+
+    updateMyLocation();
+    const interval = setInterval(updateMyLocation, 60000); // Update every minute
+
+    return () => clearInterval(interval);
+  }, [myProfile?.show_on_map, myProfile?.share_location_with_friends, updateLocation]);
 
   const getUserLocation = () => {
     if (!navigator.geolocation) return;
@@ -151,7 +196,7 @@ export default function StudentMapView() {
       .sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
   }, [places, userLocation]);
 
-  // Filter friends by moment and activity
+  // Filter friends by activity
   const visibleFriends = useMemo(() => {
     return friends.filter((f) => f.lastActiveMinutes <= 60);
   }, [friends]);
@@ -174,20 +219,28 @@ export default function StudentMapView() {
     setMapCenter([place.lat, place.lng]);
   };
 
-  const handleLocationSharingToggle = (sharing: boolean) => {
-    setIsLocationSharing(sharing);
-    if (sharing) {
+  const handlePrivacyToggle = async (setting: "show_on_map" | "share_location_with_friends", value: boolean) => {
+    await updatePrivacySettings({ [setting]: value });
+
+    if (setting === "show_on_map" && value && myProfile?.share_location_with_friends) {
+      toast({
+        title: "You're now visible",
+        description: "Friends can see your approximate area",
+      });
+    } else if (setting === "share_location_with_friends" && value && myProfile?.show_on_map) {
       toast({
         title: "Location sharing enabled",
-        description: "Friends can now see your approximate area",
+        description: "Friends can see your approximate area",
       });
-    } else {
+    } else if (!value) {
       toast({
-        title: "Location sharing disabled",
-        description: "You're now hidden from the map",
+        title: "Privacy updated",
+        description: "Your visibility settings have been updated",
       });
     }
   };
+
+  const isFullyVisible = myProfile?.show_on_map && myProfile?.share_location_with_friends;
 
   return (
     <div className="fixed inset-0 bg-background">
@@ -237,12 +290,31 @@ export default function StudentMapView() {
         </div>
       )}
 
+      {/* Friends Button (Add Friend + Requests) */}
+      {mode === "friends" && <FriendsButton />}
+
       {/* Location Privacy Toggle (Friends mode only) */}
       {mode === "friends" && (
         <LocationPrivacyToggle
-          isSharing={isLocationSharing}
+          isSharing={myProfile?.share_location_with_friends || false}
+          showOnMap={myProfile?.show_on_map || false}
           onToggle={() => setShowPrivacySheet(true)}
         />
+      )}
+
+      {/* No Friends Message */}
+      {mode === "friends" && visibleFriends.length === 0 && !loading && (
+        <div className="absolute inset-x-0 top-20 flex justify-center z-[500]">
+          <div className="bg-card rounded-2xl p-4 shadow-xl flex items-center gap-3 mx-4 max-w-md">
+            <Users className="w-5 h-5 text-muted-foreground" />
+            <div>
+              <p className="text-sm font-medium text-foreground">No friends on the map</p>
+              <p className="text-xs text-muted-foreground">
+                Add friends or wait for them to share their location
+              </p>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Places List (Places mode only) */}
@@ -315,8 +387,10 @@ export default function StudentMapView() {
             onClick={() => setShowPrivacySheet(false)}
           />
           <LocationPrivacySheet
-            isSharing={isLocationSharing}
-            onToggle={handleLocationSharingToggle}
+            showOnMap={myProfile?.show_on_map || false}
+            shareLocation={myProfile?.share_location_with_friends || false}
+            onToggleShowOnMap={(val) => handlePrivacyToggle("show_on_map", val)}
+            onToggleShareLocation={(val) => handlePrivacyToggle("share_location_with_friends", val)}
             onClose={() => setShowPrivacySheet(false)}
           />
         </>
