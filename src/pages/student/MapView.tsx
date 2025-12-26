@@ -243,73 +243,74 @@ export default function StudentMapView() {
   };
 
   return (
-    <div className="fixed inset-0 bg-background">
-      <MapContainer
-        center={userLocation ? [userLocation.lat, userLocation.lng] : defaultCenter}
-        zoom={15}
-        style={{ height: "100%", width: "100%" }}
-        zoomControl={false}
-      >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-        />
-        <MapController center={userLocation ? [userLocation.lat, userLocation.lng] : null} />
-        {userLocation && (
-          <Circle
-            center={[userLocation.lat, userLocation.lng]}
-            radius={100}
-            pathOptions={{
-              color: "hsl(var(--primary))",
-              fillColor: "hsl(var(--primary))",
-              fillOpacity: 0.1,
-              weight: 1,
-              opacity: 0.3,
-            }}
+    <>
+      <div className="fixed inset-0 bg-background">
+        <MapContainer
+          center={userLocation ? [userLocation.lat, userLocation.lng] : defaultCenter}
+          zoom={15}
+          style={{ height: "100%", width: "100%" }}
+          zoomControl={false}
+        >
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
           />
-        )}
-        {userLocation && (
-          <CircleMarker
-            center={[userLocation.lat, userLocation.lng]}
-            radius={8}
-            pathOptions={{
-              color: "white",
-              fillColor: "hsl(var(--primary))",
-              fillOpacity: 1,
-              weight: 3,
-            }}
-          />
-        )}
-        {mode === "friends" && friends.map((friend) => (
-          <Marker
-            key={friend.user_id}
-            position={[friend.approximate_lat, friend.approximate_lng]}
-            icon={createFriendIcon(
-              friend.username?.charAt(0).toUpperCase() || "?",
-              friend.avatar_url
-            )}
-            eventHandlers={{
-              click: () => {
-                setSelectedFriend(friend);
-                setSelectedPlace(null);
-              },
-            }}
-          />
-        ))}
-        {mode === "places" && places.map((place) => (
-          <Marker
-            key={place.id}
-            position={[place.lat, place.lng]}
-            icon={createPlaceIcon(place.category)}
-            eventHandlers={{
-              click: () => {
-                setSelectedPlace(place);
-                setSelectedFriend(null);
-              },
-            }}
-          />
-        ))}
-      </MapContainer>
+          <MapController center={userLocation ? [userLocation.lat, userLocation.lng] : null} />
+          {userLocation && (
+            <Circle
+              center={[userLocation.lat, userLocation.lng]}
+              radius={100}
+              pathOptions={{
+                color: "hsl(var(--primary))",
+                fillColor: "hsl(var(--primary))",
+                fillOpacity: 0.1,
+                weight: 1,
+                opacity: 0.3,
+              }}
+            />
+          )}
+          {userLocation && (
+            <CircleMarker
+              center={[userLocation.lat, userLocation.lng]}
+              radius={8}
+              pathOptions={{
+                color: "white",
+                fillColor: "hsl(var(--primary))",
+                fillOpacity: 1,
+                weight: 3,
+              }}
+            />
+          )}
+          {mode === "friends" && friends.map((friend) => (
+            <Marker
+              key={friend.user_id}
+              position={[friend.approximate_lat, friend.approximate_lng]}
+              icon={createFriendIcon(
+                friend.username?.charAt(0).toUpperCase() || "?",
+                friend.avatar_url
+              )}
+              eventHandlers={{
+                click: () => {
+                  setSelectedFriend(friend);
+                  setSelectedPlace(null);
+                },
+              }}
+            />
+          ))}
+          {mode === "places" && places.map((place) => (
+            <Marker
+              key={place.id}
+              position={[place.lat, place.lng]}
+              icon={createPlaceIcon(place.category)}
+              eventHandlers={{
+                click: () => {
+                  setSelectedPlace(place);
+                  setSelectedFriend(null);
+                },
+              }}
+            />
+          ))}
+        </MapContainer>
 
       {/* Loading overlay */}
       {loading && (
@@ -528,20 +529,20 @@ export default function StudentMapView() {
         </>
       )}
 
-      {/* Friends Panel */}
+        {/* Bottom Nav */}
+        <BottomNav />
+      </div>
+
+      {/* Friends Panel - rendered outside map container */}
       <MapFriendsPanel
         open={friendsPanelOpen}
         onOpenChange={(open) => {
           setFriendsPanelOpen(open);
-          // Refresh friends data when panel closes
           if (!open) {
             fetchVisibleFriends();
           }
         }}
       />
-
-      {/* Bottom Nav */}
-      <BottomNav />
-    </div>
+    </>
   );
 }
