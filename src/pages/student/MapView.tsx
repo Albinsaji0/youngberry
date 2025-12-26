@@ -3,9 +3,23 @@ import { Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BottomNav } from "@/components/student/BottomNav";
 import { MapFriendsPanel } from "@/components/student/map/MapFriendsPanel";
+import { cn } from "@/lib/utils";
+
+const MOMENTS = [
+  { id: "hungry", emoji: "🍔", label: "Hungry" },
+  { id: "coffee", emoji: "☕", label: "Coffee break" },
+  { id: "going-out", emoji: "🎉", label: "Going out" },
+  { id: "study", emoji: "📚", label: "Study break" },
+  { id: "cheap", emoji: "💸", label: "Cheap today" },
+];
 
 export default function MapView() {
   const [showFriendsPanel, setShowFriendsPanel] = useState(false);
+  const [activeMoment, setActiveMoment] = useState<string | null>(null);
+
+  const handleMomentClick = (momentId: string) => {
+    setActiveMoment(activeMoment === momentId ? null : momentId);
+  };
 
   return (
     <div className="min-h-screen bg-background flex flex-col relative">
@@ -25,8 +39,31 @@ export default function MapView() {
         </div>
       </header>
 
+      {/* Moment Selector */}
+      <div className="fixed top-14 left-0 right-0 z-10 bg-background/60 backdrop-blur-md py-3 border-b border-border/30">
+        <div className="overflow-x-auto scrollbar-hide">
+          <div className="flex gap-2 px-4 min-w-max">
+            {MOMENTS.map((moment) => (
+              <button
+                key={moment.id}
+                onClick={() => handleMomentClick(moment.id)}
+                className={cn(
+                  "flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition-all whitespace-nowrap",
+                  activeMoment === moment.id
+                    ? "bg-primary text-primary-foreground shadow-md"
+                    : "bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground border border-border/50"
+                )}
+              >
+                <span>{moment.emoji}</span>
+                <span>{moment.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Map Placeholder - Full Screen */}
-      <main className="flex-1 pt-14 pb-20 relative overflow-hidden">
+      <main className="flex-1 pt-28 pb-20 relative overflow-hidden">
         {/* Subtle Grid Pattern Background */}
         <div 
           className="absolute inset-0 bg-muted"
