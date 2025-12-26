@@ -37,6 +37,55 @@ function MapController({ center }: { center: [number, number] | null }) {
   return null;
 }
 
+// Component to render markers - separated to avoid context issues
+interface MapMarkersProps {
+  mode: MapMode;
+  visibleFriends: Friend[];
+  sortedPlaces: Place[];
+  activeMoment: string | null;
+  highlightedPlaces: string[];
+  onSelectFriend: (friend: Friend) => void;
+  onSelectPlace: (place: Place) => void;
+}
+
+function MapMarkers({
+  mode,
+  visibleFriends,
+  sortedPlaces,
+  activeMoment,
+  highlightedPlaces,
+  onSelectFriend,
+  onSelectPlace,
+}: MapMarkersProps) {
+  if (mode === "friends") {
+    return (
+      <>
+        {visibleFriends.map((friend) => (
+          <FriendMarker
+            key={friend.id}
+            friend={friend}
+            isGlowing={activeMoment ? friend.moment === activeMoment : false}
+            onSelect={onSelectFriend}
+          />
+        ))}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {sortedPlaces.map((place) => (
+        <PlaceMarker
+          key={place.id}
+          place={place}
+          isHighlighted={highlightedPlaces.includes(place.id)}
+          onSelect={onSelectPlace}
+        />
+      ))}
+    </>
+  );
+}
+
 // Avatar emojis for friends without profile pictures
 const AVATAR_EMOJIS = ["😎", "🤓", "🎉", "🌟", "🔥", "💜", "🦄", "🌈", "⭐", "🎯"];
 
@@ -256,28 +305,15 @@ export default function StudentMapView() {
           url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
         />
         <MapController center={mapCenter} />
-
-        {/* Friends Mode */}
-        {mode === "friends" &&
-          visibleFriends.map((friend) => (
-            <FriendMarker
-              key={friend.id}
-              friend={friend}
-              isGlowing={activeMoment ? friend.moment === activeMoment : false}
-              onSelect={(f) => setSelectedFriend(f)}
-            />
-          ))}
-
-        {/* Places Mode */}
-        {mode === "places" &&
-          sortedPlaces.map((place) => (
-            <PlaceMarker
-              key={place.id}
-              place={place}
-              isHighlighted={highlightedPlaces.includes(place.id)}
-              onSelect={handleSelectPlace}
-            />
-          ))}
+        <MapMarkers
+          mode={mode}
+          visibleFriends={visibleFriends}
+          sortedPlaces={sortedPlaces}
+          activeMoment={activeMoment}
+          highlightedPlaces={highlightedPlaces}
+          onSelectFriend={setSelectedFriend}
+          onSelectPlace={handleSelectPlace}
+        />
       </MapContainer>
 
       {/* Loading overlay */}
