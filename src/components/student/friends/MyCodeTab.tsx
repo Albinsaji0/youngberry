@@ -1,12 +1,40 @@
 import { useState } from "react";
-import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";
-import { Copy, Share2, Check } from "lucide-react";
+import { Copy, Share2, Check, Grid3X3 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 interface MyCodeTabProps {
   friendCode: string | null;
   username: string | null;
+}
+
+// Visual code display (QR-style grid pattern)
+function CodeDisplay({ code }: { code: string }) {
+  // Create a simple visual pattern based on the code
+  const pattern = code.split("").map((char, i) => {
+    const value = char.charCodeAt(0);
+    return (value + i) % 2 === 0;
+  });
+
+  return (
+    <div className="w-[200px] h-[200px] bg-white rounded-xl p-4 flex flex-col items-center justify-center gap-4">
+      {/* Grid pattern */}
+      <div className="grid grid-cols-6 gap-1.5">
+        {Array.from({ length: 36 }).map((_, i) => (
+          <div
+            key={i}
+            className={`w-5 h-5 rounded-sm ${
+              pattern[i % pattern.length] ? "bg-foreground" : "bg-muted"
+            }`}
+          />
+        ))}
+      </div>
+      {/* Code text */}
+      <p className="font-mono text-lg font-bold tracking-wider text-foreground">
+        {code}
+      </p>
+    </div>
+  );
 }
 
 export function MyCodeTab({ friendCode, username }: MyCodeTabProps) {
@@ -57,15 +85,9 @@ export function MyCodeTab({ friendCode, username }: MyCodeTabProps) {
 
   return (
     <div className="flex flex-col items-center space-y-6">
-      {/* QR Code */}
-      <div className="bg-white p-6 rounded-2xl shadow-lg border border-border">
-        <QRCodeSVG
-          value={friendCode}
-          size={200}
-          level="M"
-          includeMargin
-          className="rounded-lg"
-        />
+      {/* Visual Code Display */}
+      <div className="bg-card p-6 rounded-2xl shadow-lg border border-border">
+        <CodeDisplay code={friendCode} />
       </div>
 
       {/* Friend Code */}
