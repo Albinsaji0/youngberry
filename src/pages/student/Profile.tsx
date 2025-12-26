@@ -2,20 +2,23 @@ import { BottomNav } from "@/components/student/BottomNav";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { User, Mail, Phone, GraduationCap, Settings, Lock, LogOut, CheckCircle } from "lucide-react";
+import { User, Mail, Phone, GraduationCap, Settings, Lock, LogOut, CheckCircle, MapPin, Eye } from "lucide-react";
 
 interface Profile {
   email: string;
   phone_number: string | null;
   university: string | null;
+  show_on_map: boolean | null;
+  share_location_with_friends: boolean | null;
 }
 
 export default function StudentProfile() {
@@ -26,6 +29,9 @@ export default function StudentProfile() {
   const [editMode, setEditMode] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState("");
   const [university, setUniversity] = useState("");
+  const [showOnMap, setShowOnMap] = useState(false);
+  const [shareLocationWithFriends, setShareLocationWithFriends] = useState(false);
+  const [savingPrivacy, setSavingPrivacy] = useState(false);
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -45,7 +51,7 @@ export default function StudentProfile() {
 
       const { data, error } = await supabase
         .from("profiles")
-        .select("email, phone_number, university")
+        .select("email, phone_number, university, show_on_map, share_location_with_friends")
         .eq("user_id", user.id)
         .single();
 
@@ -54,6 +60,8 @@ export default function StudentProfile() {
       setProfile(data);
       setPhoneNumber(data.phone_number || "");
       setUniversity(data.university || "");
+      setShowOnMap(data.show_on_map || false);
+      setShareLocationWithFriends(data.share_location_with_friends || false);
     } catch (error) {
       console.error("Error fetching profile:", error);
       toast({
@@ -317,6 +325,120 @@ export default function StudentProfile() {
               <LogOut className="h-4 w-4 mr-2" />
               Log Out
             </Button>
+          </CardContent>
+        </Card>
+
+        {/* Privacy */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Eye className="h-5 w-5" />
+              Privacy
+            </CardTitle>
+            <CardDescription>
+              Control how others can see you on the map
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label htmlFor="show-on-map" className="flex items-center gap-2">
+                  <MapPin className="h-4 w-4" />
+                  Show me on the map
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Allow your approximate location to appear on friends' maps
+                </p>
+              </div>
+              <Switch
+                id="show-on-map"
+                checked={showOnMap}
+                disabled={savingPrivacy}
+                onCheckedChange={async (checked) => {
+                  setShowOnMap(checked);
+                  setSavingPrivacy(true);
+                  try {
+                    const { data: { user } } = await supabase.auth.getUser();
+                    if (!user) return;
+                    
+                    const { error } = await supabase
+                      .from("profiles")
+                      .update({ show_on_map: checked })
+                      .eq("user_id", user.id);
+                    
+                    if (error) throw error;
+                    
+                    toast({
+                      title: checked ? "Visible on map" : "Hidden from map",
+                      description: checked 
+                        ? "Friends can now see your approximate location" 
+                        : "You're now hidden from the map",
+                    });
+                  } catch (err) {
+                    setShowOnMap(!checked);
+                    toast({
+                      title: "Error",
+                      description: "Couldn't update privacy setting",
+                      variant: "destructive",
+                    });
+                  } finally {
+                    setSavingPrivacy(false);
+                  }
+                }}
+              />
+            </div>
+
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label htmlFor="share-location" className="flex items-center gap-2">
+                  <User className="h-4 w-4" />
+                  Share location with friends
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Let friends see your general area when you're active
+                </p>
+              </div>
+              <Switch
+                id="share-location"
+                checked={shareLocationWithFriends}
+                disabled={savingPrivacy}
+                onCheckedChange={async (checked) => {
+                  setShareLocationWithFriends(checked);
+                  setSavingPrivacy(true);
+                  try {
+                    const { data: { user } } = await supabase.auth.getUser();
+                    if (!user) return;
+                    
+                    const { error } = await supabase
+                      .from("profiles")
+                      .update({ share_location_with_friends: checked })
+                      .eq("user_id", user.id);
+                    
+                    if (error) throw error;
+                    
+                    toast({
+                      title: checked ? "Location sharing on" : "Location sharing off",
+                      description: checked 
+                        ? "Friends can see your general area" 
+                        : "Your location is now private",
+                    });
+                  } catch (err) {
+                    setShareLocationWithFriends(!checked);
+                    toast({
+                      title: "Error",
+                      description: "Couldn't update privacy setting",
+                      variant: "destructive",
+                    });
+                  } finally {
+                    setSavingPrivacy(false);
+                  }
+                }}
+              />
+            </div>
+
+            <p className="text-xs text-muted-foreground pt-2 border-t">
+              Your exact location is never shared. Only a general area is shown to protect your privacy.
+            </p>
           </CardContent>
         </Card>
       </div>
