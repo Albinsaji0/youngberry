@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { Users } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Users, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BottomNav } from "@/components/student/BottomNav";
 import { MapFriendsPanel } from "@/components/student/map/MapFriendsPanel";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
 
 const MOMENTS = [
   { id: "hungry", emoji: "🍔", label: "Hungry" },
@@ -16,6 +17,35 @@ const MOMENTS = [
 export default function MapView() {
   const [showFriendsPanel, setShowFriendsPanel] = useState(false);
   const [activeMoment, setActiveMoment] = useState<string | null>(null);
+  const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
+  const [isVisible, setIsVisible] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      // Fetch pending friend requests
+      const { count } = await supabase
+        .from("friend_request")
+        .select("*", { count: "exact", head: true })
+        .eq("receiver_user_id", user.id)
+        .eq("status", "pending");
+      
+      setPendingRequestsCount(count || 0);
+
+      // Fetch visibility setting
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("share_location_with_friends")
+        .eq("user_id", user.id)
+        .single();
+      
+      setIsVisible(profile?.share_location_with_friends ?? false);
+    };
+
+    fetchData();
+  }, [showFriendsPanel]); // Refetch when panel closes
 
   const handleMomentClick = (momentId: string) => {
     setActiveMoment(activeMoment === momentId ? null : momentId);
@@ -31,10 +61,15 @@ export default function MapView() {
             variant="default"
             size="sm"
             onClick={() => setShowFriendsPanel(true)}
-            className="gap-2 rounded-full px-4 shadow-sm"
+            className="gap-2 rounded-full px-4 shadow-sm relative"
           >
             <Users className="h-4 w-4" />
             Friends
+            {pendingRequestsCount > 0 && (
+              <span className="absolute -top-1 -right-1 w-4 h-4 bg-destructive text-destructive-foreground text-[10px] font-medium rounded-full flex items-center justify-center">
+                {pendingRequestsCount > 9 ? "9+" : pendingRequestsCount}
+              </span>
+            )}
           </Button>
         </div>
       </header>
@@ -63,13 +98,28 @@ export default function MapView() {
       </div>
 
       {/* Live Energy Indicator */}
-      <div className="fixed top-[7.5rem] left-0 right-0 z-10 px-4 py-2">
+      <div className="fixed top-[7.5rem] left-0 right-0 z-10 px-4 py-2 space-y-1">
         <p className="text-xs text-muted-foreground/80 text-center">
           {activeMoment 
             ? `🔥 18 students nearby are ${MOMENTS.find(m => m.id === activeMoment)?.label || 'active'}`
             : "👀 A lot happening nearby right now"
           }
         </p>
+        {isVisible !== null && (
+          <p className="text-[11px] text-muted-foreground/60 text-center flex items-center justify-center gap-1">
+            {isVisible ? (
+              <>
+                <Eye className="h-3 w-3" />
+                You're visible to friends nearby
+              </>
+            ) : (
+              <>
+                <EyeOff className="h-3 w-3" />
+                You're not visible to friends
+              </>
+            )}
+          </p>
+        )}
       </div>
 
       {/* Map Placeholder - Full Screen */}
