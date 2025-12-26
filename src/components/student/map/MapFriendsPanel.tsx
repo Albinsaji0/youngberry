@@ -443,13 +443,8 @@ export function MapFriendsPanel({ open, onOpenChange, onFriendSelect }: MapFrien
                 </div>
               ) : (
                 <div className="flex items-center justify-between p-3 rounded-xl bg-muted/50">
-                  <div className="flex items-center gap-2">
-                    <span className="text-foreground font-medium">@{myUsername}</span>
-                    <Badge variant="secondary" className="text-xs">Set</Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Cannot be changed
-                  </p>
+                  <span className="text-foreground font-medium">@{myUsername}</span>
+                  <span className="text-xs text-muted-foreground">Cannot be changed</span>
                 </div>
               )}
             </div>
