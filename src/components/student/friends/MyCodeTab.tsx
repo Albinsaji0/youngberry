@@ -1,23 +1,12 @@
 import { useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";
-import { Copy, Share2, Check, QrCode } from "lucide-react";
+import { Copy, Share2, Check } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 interface MyCodeTabProps {
   friendCode: string | null;
   username: string | null;
-}
-
-// Simple QR-like visual (placeholder until QR library is fixed)
-function FriendCodeDisplay({ code }: { code: string }) {
-  return (
-    <div className="w-[200px] h-[200px] bg-white rounded-lg flex items-center justify-center">
-      <div className="text-center">
-        <QrCode className="w-24 h-24 text-foreground mx-auto mb-2" />
-        <p className="font-mono text-lg font-bold tracking-wider">{code}</p>
-      </div>
-    </div>
-  );
 }
 
 export function MyCodeTab({ friendCode, username }: MyCodeTabProps) {
@@ -68,9 +57,15 @@ export function MyCodeTab({ friendCode, username }: MyCodeTabProps) {
 
   return (
     <div className="flex flex-col items-center space-y-6">
-      {/* QR Code placeholder */}
-      <div className="bg-card p-6 rounded-2xl shadow-lg border border-border">
-        <FriendCodeDisplay code={friendCode} />
+      {/* QR Code */}
+      <div className="bg-white p-6 rounded-2xl shadow-lg border border-border">
+        <QRCodeSVG
+          value={friendCode}
+          size={200}
+          level="M"
+          includeMargin
+          className="rounded-lg"
+        />
       </div>
 
       {/* Friend Code */}
