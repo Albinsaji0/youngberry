@@ -1,13 +1,13 @@
 import { useEffect, useState, useMemo } from "react";
-import { MapContainer, TileLayer, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, useMap, Marker } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { BottomNav } from "@/components/student/BottomNav";
 import { MapModeSwitcher, MapMode } from "@/components/student/map/MapModeSwitcher";
-import { FriendMarker, FriendBottomSheet, Friend } from "@/components/student/map/FriendMarker";
-import { PlaceMarker, PlaceBottomSheet, Place } from "@/components/student/map/PlaceMarker";
+import { FriendBottomSheet, Friend } from "@/components/student/map/FriendMarker";
+import { PlaceBottomSheet, Place } from "@/components/student/map/PlaceMarker";
 import { PlacesList } from "@/components/student/map/PlacesList";
 import { LocationPrivacyToggle, LocationPrivacySheet } from "@/components/student/map/LocationPrivacyToggle";
 import { FriendsButton } from "@/components/student/friends/FriendsButton";
@@ -24,6 +24,27 @@ L.Icon.Default.mergeOptions({
   shadowUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png",
 });
 
+// Create custom icons
+const createFriendIcon = (emoji: string) => L.divIcon({
+  className: "custom-marker",
+  html: `<div style="width:40px;height:40px;background:hsl(var(--primary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;border:2px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.2)">${emoji}</div>`,
+  iconSize: [40, 40],
+  iconAnchor: [20, 40],
+});
+
+const createPlaceIcon = (emoji: string, count: number) => L.divIcon({
+  className: "custom-marker",
+  html: `<div style="position:relative;width:40px;height:40px;background:hsl(25,95%,53%);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;border:2px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.2)">${emoji}${count > 0 ? `<span style="position:absolute;top:-6px;right:-6px;width:18px;height:18px;background:hsl(var(--primary));color:white;font-size:10px;font-weight:bold;border-radius:50%;display:flex;align-items:center;justify-content:center">${count}</span>` : ''}</div>`,
+  iconSize: [40, 40],
+  iconAnchor: [20, 40],
+});
+
+const CATEGORY_ICONS: Record<string, string> = {
+  food: "🍔", cafe: "☕", restaurant: "🍽️", nightlife: "🌙",
+  bar: "🍻", retail: "🛍️", fitness: "💪", beauty: "💇",
+  entertainment: "🎬", other: "📍",
+};
+
 // Component to handle map centering
 function MapController({ center }: { center: [number, number] | null }) {
   const map = useMap();
@@ -35,55 +56,6 @@ function MapController({ center }: { center: [number, number] | null }) {
   }, [center, map]);
   
   return null;
-}
-
-// Component to render markers - separated to avoid context issues
-interface MapMarkersProps {
-  mode: MapMode;
-  visibleFriends: Friend[];
-  sortedPlaces: Place[];
-  activeMoment: string | null;
-  highlightedPlaces: string[];
-  onSelectFriend: (friend: Friend) => void;
-  onSelectPlace: (place: Place) => void;
-}
-
-function MapMarkers({
-  mode,
-  visibleFriends,
-  sortedPlaces,
-  activeMoment,
-  highlightedPlaces,
-  onSelectFriend,
-  onSelectPlace,
-}: MapMarkersProps) {
-  if (mode === "friends") {
-    return (
-      <>
-        {visibleFriends.map((friend) => (
-          <FriendMarker
-            key={friend.id}
-            friend={friend}
-            isGlowing={activeMoment ? friend.moment === activeMoment : false}
-            onSelect={onSelectFriend}
-          />
-        ))}
-      </>
-    );
-  }
-
-  return (
-    <>
-      {sortedPlaces.map((place) => (
-        <PlaceMarker
-          key={place.id}
-          place={place}
-          isHighlighted={highlightedPlaces.includes(place.id)}
-          onSelect={onSelectPlace}
-        />
-      ))}
-    </>
-  );
 }
 
 // Avatar emojis for friends without profile pictures
@@ -305,15 +277,22 @@ export default function StudentMapView() {
           url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
         />
         <MapController center={mapCenter} />
-        <MapMarkers
-          mode={mode}
-          visibleFriends={visibleFriends}
-          sortedPlaces={sortedPlaces}
-          activeMoment={activeMoment}
-          highlightedPlaces={highlightedPlaces}
-          onSelectFriend={setSelectedFriend}
-          onSelectPlace={handleSelectPlace}
-        />
+        {mode === "friends" && visibleFriends.map((friend) => (
+          <Marker
+            key={friend.id}
+            position={[friend.lat, friend.lng]}
+            icon={createFriendIcon(friend.avatarEmoji)}
+            eventHandlers={{ click: () => setSelectedFriend(friend) }}
+          />
+        ))}
+        {mode === "places" && sortedPlaces.map((place) => (
+          <Marker
+            key={place.id}
+            position={[place.lat, place.lng]}
+            icon={createPlaceIcon(CATEGORY_ICONS[place.category.toLowerCase()] || "📍", place.activeDealsCount)}
+            eventHandlers={{ click: () => handleSelectPlace(place) }}
+          />
+        ))}
       </MapContainer>
 
       {/* Loading overlay */}
