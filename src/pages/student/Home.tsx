@@ -1,5 +1,5 @@
 import { BottomNav } from "@/components/student/BottomNav";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { MapPin, RefreshCw } from "lucide-react";
@@ -10,9 +10,11 @@ import { NotificationDrawer } from "@/components/student/NotificationDrawer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TrendingSection } from "@/components/student/TrendingSection";
-
 import { PostCard } from "@/components/student/PostCard";
 import { Card, CardContent } from "@/components/ui/card";
+import { MomentSelector } from "@/components/student/MomentSelector";
+import { ActiveMomentBanner } from "@/components/student/ActiveMomentBanner";
+import { useMoment, Moment } from "@/hooks/useMoment";
 
 interface MerchantPost {
   id: string;
@@ -41,16 +43,43 @@ interface MerchantPost {
   user_reaction?: string | null;
 }
 
-const POST_CATEGORIES = [
-  { value: null, label: "All" },
-  { value: "food", label: "Food" },
-  { value: "coffee", label: "Coffee" },
-  { value: "beauty", label: "Hair & Beauty" },
-  { value: "entertainment", label: "Entertainment" },
-  { value: "groceries", label: "Groceries" },
-  { value: "tech", label: "Tech" },
-];
-
+// Map business categories to moments for prioritization
+function getPostRelevanceScore(post: MerchantPost, moment: Moment | null): number {
+  if (!moment) return 0;
+  
+  const caption = (post.caption || "").toLowerCase();
+  const category = (post.category || "").toLowerCase();
+  const businessName = (post.business?.name || "").toLowerCase();
+  const dealTitle = (post.deal?.title || "").toLowerCase();
+  
+  const textToSearch = `${caption} ${category} ${businessName} ${dealTitle}`;
+  
+  // Check how many keywords match
+  let matchCount = 0;
+  for (const keyword of moment.keywords) {
+    if (textToSearch.includes(keyword.toLowerCase())) {
+      matchCount++;
+    }
+  }
+  
+  // Also check category directly for common mappings
+  const categoryMomentMap: Record<string, string[]> = {
+    "food": ["hungry"],
+    "restaurant": ["hungry"],
+    "coffee": ["coffee-boba"],
+    "cafe": ["coffee-boba"],
+    "boba": ["coffee-boba"],
+    "bar": ["going-out"],
+    "entertainment": ["going-out"],
+    "nightlife": ["going-out"],
+  };
+  
+  if (category && categoryMomentMap[category]?.includes(moment.id)) {
+    matchCount += 2; // Extra weight for category match
+  }
+  
+  return matchCount;
+}
 
 export default function StudentHome() {
   const [posts, setPosts] = useState<MerchantPost[]>([]);
@@ -59,9 +88,11 @@ export default function StudentHome() {
   const [userCity, setUserCity] = useState<string | null>(null);
   const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
   const [reactingPostId, setReactingPostId] = useState<string | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
+  
+  const { activeMoment, toggleMoment, setActiveMoment, getActiveMomentData } = useMoment();
+  const activeMomentData = getActiveMomentData();
 
   // Get user's city from GPS
   const detectCity = useCallback(async () => {
@@ -77,7 +108,6 @@ export default function StudentHome() {
     navigator.geolocation.getCurrentPosition(
       async (position) => {
         try {
-          // Reverse geocode to get city
           const response = await fetch(
             `https://nominatim.openstreetmap.org/reverse?lat=${position.coords.latitude}&lon=${position.coords.longitude}&format=json`
           );
@@ -86,12 +116,12 @@ export default function StudentHome() {
           setUserCity(city);
         } catch (error) {
           console.error("Error reverse geocoding:", error);
-          setUserCity("Cambridge"); // Default
+          setUserCity("Cambridge");
         }
       },
       (error) => {
         console.error("Geolocation error:", error);
-        setUserCity("Cambridge"); // Default
+        setUserCity("Cambridge");
       }
     );
   }, [toast]);
@@ -107,7 +137,6 @@ export default function StudentHome() {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       
-      // Fetch posts for user's city
       const { data: postsData, error } = await supabase
         .from("merchant_post")
         .select(`
@@ -131,7 +160,6 @@ export default function StudentHome() {
 
       if (error) throw error;
 
-      // Fetch user's reactions if logged in
       let userReactions: Record<string, string> = {};
       if (user && postsData && postsData.length > 0) {
         const postIds = postsData.map(p => p.id);
@@ -174,6 +202,24 @@ export default function StudentHome() {
     }
   }, [userCity, fetchPosts]);
 
+  // Sort posts based on active moment - relevant posts first
+  const sortedPosts = useMemo(() => {
+    if (!activeMomentData) return posts;
+    
+    return [...posts].sort((a, b) => {
+      const scoreA = getPostRelevanceScore(a, activeMomentData);
+      const scoreB = getPostRelevanceScore(b, activeMomentData);
+      
+      // Higher score = more relevant = comes first
+      if (scoreB !== scoreA) {
+        return scoreB - scoreA;
+      }
+      
+      // If same relevance, keep chronological order
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+  }, [posts, activeMomentData]);
+
   const handleRefresh = () => {
     setRefreshing(true);
     fetchPosts();
@@ -195,7 +241,6 @@ export default function StudentHome() {
       const post = posts.find(p => p.id === postId);
       
       if (post?.user_reaction === emoji) {
-        // Remove reaction
         const { error } = await supabase
           .from("post_reaction")
           .delete()
@@ -210,9 +255,7 @@ export default function StudentHome() {
             : p
         ));
       } else {
-        // Add/update reaction (upsert)
         if (post?.user_reaction) {
-          // Delete existing first
           await supabase
             .from("post_reaction")
             .delete()
@@ -296,27 +339,22 @@ export default function StudentHome() {
           )}
         </div>
         
-        {/* Category Filter Strip */}
-        <div className="border-t border-blue-100 bg-blue-50">
-          <div className="max-w-lg mx-auto px-4 py-2">
-            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-              {POST_CATEGORIES.map((cat) => (
-                <button
-                  key={cat.value || "all"}
-                  onClick={() => setSelectedCategory(cat.value)}
-                  className={`h-8 rounded-full px-3 text-sm font-medium whitespace-nowrap flex-shrink-0 transition-colors ${
-                    selectedCategory === cat.value
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
-          </div>
+        {/* Moment Selector */}
+        <div className="border-t border-blue-100 bg-blue-50 py-2">
+          <MomentSelector 
+            activeMoment={activeMoment} 
+            onMomentToggle={toggleMoment} 
+          />
         </div>
       </header>
+
+      {/* Active Moment Banner */}
+      {activeMomentData && (
+        <ActiveMomentBanner 
+          moment={activeMomentData} 
+          onClear={() => setActiveMoment(null)} 
+        />
+      )}
 
       <NotificationDrawer 
         open={notificationDrawerOpen} 
@@ -325,7 +363,6 @@ export default function StudentHome() {
 
       {/* Feed */}
       <div className="max-w-lg mx-auto px-4 py-4 space-y-4">
-
         {/* Trending Section */}
         {userCity && !loading && (
           <TrendingSection userCity={userCity} type="posts" />
@@ -337,25 +374,21 @@ export default function StudentHome() {
             <PostSkeleton />
             <PostSkeleton />
           </>
-        ) : posts.filter(p => !selectedCategory || p.category === selectedCategory).length === 0 ? (
+        ) : sortedPosts.length === 0 ? (
           <EmptyState
             icon={MapPin}
             title="No posts nearby"
-            description={selectedCategory 
-              ? `No posts in this category yet. Try "All" to see more!`
-              : `No merchant posts in ${userCity || "your area"} yet. Check back soon!`}
+            description={`No merchant posts in ${userCity || "your area"} yet. Check back soon!`}
           />
         ) : (
-          posts
-            .filter(p => !selectedCategory || p.category === selectedCategory)
-            .map((post) => (
-              <PostCard
-                key={post.id}
-                post={post}
-                onReaction={handleReaction}
-                isReacting={reactingPostId === post.id}
-              />
-            ))
+          sortedPosts.map((post) => (
+            <PostCard
+              key={post.id}
+              post={post}
+              onReaction={handleReaction}
+              isReacting={reactingPostId === post.id}
+            />
+          ))
         )}
       </div>
 
