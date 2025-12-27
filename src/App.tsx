@@ -11,8 +11,6 @@ import CustomerSignup from "./pages/CustomerSignup";
 import CustomerHome from "./pages/customer/Home";
 import StudentHome from "./pages/student/Home";
 import StudentDeals from "./pages/student/Deals";
-import StudentCategories from "./pages/student/Categories";
-import CategoryDeals from "./pages/student/CategoryDeals";
 import StudentMapView from "./pages/student/MapView";
 import StudentIDPage from "./pages/student/IDPage";
 import StudentSettings from "./pages/student/Settings";
@@ -85,8 +83,6 @@ const App = () => (
           <Route path="/student/home" element={<ProtectedRoute allowedRoles={["student"]}><StudentHome /></ProtectedRoute>} />
           <Route path="/student/deals" element={<ProtectedRoute allowedRoles={["student"]}><StudentDeals /></ProtectedRoute>} />
           <Route path="/student/deals/:id" element={<ProtectedRoute allowedRoles={["student"]}><DealDetail /></ProtectedRoute>} />
-          <Route path="/student/categories" element={<ProtectedRoute allowedRoles={["student"]}><StudentCategories /></ProtectedRoute>} />
-          <Route path="/student/categories/:category" element={<ProtectedRoute allowedRoles={["student"]}><CategoryDeals /></ProtectedRoute>} />
           <Route path="/student/map" element={<ProtectedRoute allowedRoles={["student"]}><StudentMapView /></ProtectedRoute>} />
           <Route path="/student/id" element={<ProtectedRoute allowedRoles={["student"]}><StudentIDPage /></ProtectedRoute>} />
           <Route path="/student/profile" element={<ProtectedRoute allowedRoles={["student"]}><StudentProfile /></ProtectedRoute>} />

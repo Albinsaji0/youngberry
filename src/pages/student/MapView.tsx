@@ -3,22 +3,18 @@ import { Users, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BottomNav } from "@/components/student/BottomNav";
 import { MapFriendsPanel } from "@/components/student/map/MapFriendsPanel";
-import { cn } from "@/lib/utils";
+import { MomentSelector } from "@/components/student/MomentSelector";
+import { PresenceSignal } from "@/components/student/PresenceSignal";
+import { useMoment } from "@/hooks/useMoment";
 import { supabase } from "@/integrations/supabase/client";
-
-const MOMENTS = [
-  { id: "hungry", emoji: "🍔", label: "Hungry" },
-  { id: "coffee", emoji: "☕", label: "Coffee break" },
-  { id: "going-out", emoji: "🎉", label: "Going out" },
-  { id: "study", emoji: "📚", label: "Study break" },
-  { id: "cheap", emoji: "💸", label: "Cheap today" },
-];
 
 export default function MapView() {
   const [showFriendsPanel, setShowFriendsPanel] = useState(false);
-  const [activeMoment, setActiveMoment] = useState<string | null>(null);
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
   const [isVisible, setIsVisible] = useState<boolean | null>(null);
+  
+  const { activeMoment, toggleMoment, getActiveMomentData } = useMoment();
+  const activeMomentData = getActiveMomentData();
 
   useEffect(() => {
     const fetchData = async () => {
@@ -45,11 +41,7 @@ export default function MapView() {
     };
 
     fetchData();
-  }, [showFriendsPanel]); // Refetch when panel closes
-
-  const handleMomentClick = (momentId: string) => {
-    setActiveMoment(activeMoment === momentId ? null : momentId);
-  };
+  }, [showFriendsPanel]);
 
   return (
     <div className="min-h-screen bg-background flex flex-col relative">
@@ -76,35 +68,15 @@ export default function MapView() {
 
       {/* Moment Selector */}
       <div className="fixed top-14 left-0 right-0 z-10 bg-background/60 backdrop-blur-md py-3 border-b border-border/30">
-        <div className="overflow-x-auto scrollbar-hide">
-          <div className="flex gap-2 px-4 min-w-max">
-            {MOMENTS.map((moment) => (
-              <button
-                key={moment.id}
-                onClick={() => handleMomentClick(moment.id)}
-                className={cn(
-                  "flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition-all whitespace-nowrap",
-                  activeMoment === moment.id
-                    ? "bg-primary text-primary-foreground shadow-md"
-                    : "bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground border border-border/50"
-                )}
-              >
-                <span>{moment.emoji}</span>
-                <span>{moment.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <MomentSelector 
+          activeMoment={activeMoment} 
+          onMomentToggle={toggleMoment} 
+        />
       </div>
 
-      {/* Live Energy Indicator */}
+      {/* Passive Presence Signal */}
       <div className="fixed top-[7.5rem] left-0 right-0 z-10 px-4 py-2 space-y-1">
-        <p className="text-xs text-muted-foreground/80 text-center">
-          {activeMoment 
-            ? `🔥 18 students nearby are ${MOMENTS.find(m => m.id === activeMoment)?.label || 'active'}`
-            : "👀 A lot happening nearby right now"
-          }
-        </p>
+        <PresenceSignal moment={activeMomentData} />
         {isVisible !== null && (
           <p className="text-[11px] text-muted-foreground/60 text-center flex items-center justify-center gap-1">
             {isVisible ? (
@@ -149,6 +121,11 @@ export default function MapView() {
           <p className="text-sm font-medium text-muted-foreground text-center">
             Map view coming soon
           </p>
+          {activeMomentData && (
+            <p className="text-xs text-muted-foreground/70 text-center mt-2">
+              Will show friends who are also {activeMomentData.label}
+            </p>
+          )}
         </div>
       </main>
 
