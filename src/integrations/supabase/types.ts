@@ -1180,6 +1180,8 @@ export type Database = {
       }
       profiles: {
         Row: {
+          active_moment: string | null
+          active_moment_updated_at: string | null
           approximate_lat: number | null
           approximate_lng: number | null
           avatar_url: string | null
@@ -1200,6 +1202,8 @@ export type Database = {
           username: string | null
         }
         Insert: {
+          active_moment?: string | null
+          active_moment_updated_at?: string | null
           approximate_lat?: number | null
           approximate_lng?: number | null
           avatar_url?: string | null
@@ -1220,6 +1224,8 @@ export type Database = {
           username?: string | null
         }
         Update: {
+          active_moment?: string | null
+          active_moment_updated_at?: string | null
           approximate_lat?: number | null
           approximate_lng?: number | null
           avatar_url?: string | null
