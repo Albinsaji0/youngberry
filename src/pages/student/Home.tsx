@@ -6,7 +6,8 @@ import { MapPin, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationBell } from "@/components/student/NotificationBell";
-import { FeedSearchBar } from "@/components/student/FeedSearchBar";
+import { SearchTrigger } from "@/components/student/SearchTrigger";
+import { SearchOverlay } from "@/components/student/SearchOverlay";
 import { NotificationDrawer } from "@/components/student/NotificationDrawer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -88,6 +89,7 @@ export default function StudentHome() {
   const [refreshing, setRefreshing] = useState(false);
   const [userCity, setUserCity] = useState<string | null>(null);
   const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [reactingPostId, setReactingPostId] = useState<string | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -320,7 +322,7 @@ export default function StudentHome() {
         <div className="max-w-lg mx-auto px-4 py-3">
           <div className="flex items-center justify-between gap-3">
             <h1 className="text-xl font-bold text-foreground flex-shrink-0">Youngberry</h1>
-            <FeedSearchBar className="flex-1 max-w-[200px]" />
+            <SearchTrigger onClick={() => setSearchOpen(true)} className="flex-1 max-w-[200px]" />
             <div className="flex items-center gap-1 flex-shrink-0">
               <Button
                 variant="ghost"
@@ -362,6 +364,9 @@ export default function StudentHome() {
         open={notificationDrawerOpen} 
         onOpenChange={setNotificationDrawerOpen}
       />
+
+      {/* Search Overlay */}
+      <SearchOverlay isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
 
       {/* Feed */}
       <div className="max-w-lg mx-auto px-4 py-4 space-y-4">
