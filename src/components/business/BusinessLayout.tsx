@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
-import { Package, BarChart3, Settings, Zap, Loader2, LogOut, Calculator, HelpCircle, Menu, User, ImageIcon } from "lucide-react";
+import { Package, BarChart3, Settings, Zap, Loader2, LogOut, Calculator, HelpCircle, Menu, User, ImageIcon, Grid3X3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   Sheet,
@@ -92,6 +92,7 @@ export function BusinessLayout() {
     return [
       { label: "Deals", path: "/business/dashboard", icon: Package },
       { label: "Posts", path: "/business/posts", icon: ImageIcon },
+      { label: "Media", path: "/business/media", icon: ImageIcon },
       { label: "Insights", path: "/business/insights", icon: BarChart3 },
     ];
   }, []);

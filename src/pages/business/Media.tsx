@@ -104,6 +104,11 @@ export default function MerchantMedia() {
 
   return (
     <div className="space-y-0">
+      {/* DEBUG: Remove after confirming routing works */}
+      <div className="bg-green-100 text-green-800 text-sm px-4 py-2 rounded-lg mb-4">
+        Merchant Media Page Loaded ✅
+      </div>
+
       {/* Instagram-style Header */}
       <MerchantProfileHeader businessId={business.id} />
 
