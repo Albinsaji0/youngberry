@@ -28,8 +28,8 @@ export function MerchantMediaGrid({ businessId }: MerchantMediaGridProps) {
   } = useMerchantMediaPosts(businessId);
 
   const handlePostClick = (postId: string) => {
-    // Navigate to post detail (same as student view)
-    navigate(`/student/posts/${postId}`);
+    // Navigate to merchant post detail page
+    navigate(`/business/posts/${postId}`);
   };
 
   const handleRetry = () => {
