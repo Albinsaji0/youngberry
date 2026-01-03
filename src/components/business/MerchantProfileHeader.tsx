@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useBusinessFollowerCount } from "@/hooks/useBusinessFollowerCount";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Store } from "lucide-react";
@@ -19,49 +20,41 @@ interface BusinessInfo {
 /**
  * Instagram-style merchant profile header
  * - Left: circular avatar
- * - Right: follower count
+ * - Right: follower count (with focus refetch)
  * - Below: business name
  */
 export function MerchantProfileHeader({ businessId }: MerchantProfileHeaderProps) {
   const [business, setBusiness] = useState<BusinessInfo | null>(null);
-  const [followersCount, setFollowersCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  
+  // Use dedicated hook for follower count with focus refetch
+  const { count: followersCount, loading: followersLoading } = useBusinessFollowerCount(businessId);
 
   useEffect(() => {
     if (!businessId) return;
 
-    const fetchData = async () => {
+    const fetchBusiness = async () => {
       setLoading(true);
       try {
-        // Fetch business info and follower count in parallel
-        const [businessResult, followersResult] = await Promise.all([
-          supabase
-            .from("business")
-            .select("id, name, logo_url, main_image_url, category")
-            .eq("id", businessId)
-            .single(),
-          supabase
-            .from("business_follow")
-            .select("id", { count: "exact", head: true })
-            .eq("business_id", businessId),
-        ]);
+        const { data, error } = await supabase
+          .from("business")
+          .select("id, name, logo_url, main_image_url, category")
+          .eq("id", businessId)
+          .single();
 
-        if (businessResult.data) {
-          setBusiness(businessResult.data);
-        }
-
-        setFollowersCount(followersResult.count ?? 0);
+        if (error) throw error;
+        setBusiness(data);
       } catch (error) {
-        console.error("Error fetching merchant profile:", error);
+        console.error("Error fetching business:", error);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchData();
+    fetchBusiness();
   }, [businessId]);
 
-  if (loading) {
+  if (loading || followersLoading) {
     return (
       <div className="flex items-center gap-6 p-4">
         <Skeleton className="h-20 w-20 rounded-full" />
