@@ -6,6 +6,7 @@ import { MapPin, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { NotificationBell } from "@/components/student/NotificationBell";
+import { FeedSearchBar } from "@/components/student/FeedSearchBar";
 import { NotificationDrawer } from "@/components/student/NotificationDrawer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -317,9 +318,10 @@ export default function StudentHome() {
       {/* Header */}
       <header className="sticky top-0 z-50 bg-blue-50 border-b border-blue-100">
         <div className="max-w-lg mx-auto px-4 py-3">
-          <div className="flex items-center justify-between">
-            <h1 className="text-xl font-bold text-foreground">Youngberry</h1>
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="text-xl font-bold text-foreground flex-shrink-0">Youngberry</h1>
+            <FeedSearchBar className="flex-1 max-w-[200px]" />
+            <div className="flex items-center gap-1 flex-shrink-0">
               <Button
                 variant="ghost"
                 size="icon"
