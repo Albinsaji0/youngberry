@@ -286,6 +286,35 @@ export type Database = {
           },
         ]
       }
+      business_follow: {
+        Row: {
+          business_id: string
+          created_at: string
+          id: string
+          student_user_id: string
+        }
+        Insert: {
+          business_id: string
+          created_at?: string
+          id?: string
+          student_user_id: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          id?: string
+          student_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_follow_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "business"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       business_order_settings: {
         Row: {
           accepts_delivery: boolean
