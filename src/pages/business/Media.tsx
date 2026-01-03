@@ -1,36 +1,64 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { MerchantProfileHeader } from "@/components/business/MerchantProfileHeader";
 import { MerchantMediaGrid } from "@/components/business/MerchantMediaGrid";
+import { CreatePostDialog } from "@/components/business/CreatePostDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Grid3X3, Tag } from "lucide-react";
+import { Grid3X3, Tag, Plus } from "lucide-react";
+
+interface Deal {
+  id: string;
+  title: string;
+  discount_percent: number | null;
+  discount_amount: number | null;
+}
+
+interface BusinessInfo {
+  id: string;
+  city: string | null;
+}
 
 /**
  * Merchant Profile Media page (Instagram-style)
  * - Header with avatar and follower count
+ * - Add Post button
  * - Tabs: Media | Deals
  * - Instagram-style post grid
  */
 export default function MerchantMedia() {
-  const [businessId, setBusinessId] = useState<string | null>(null);
+  const [business, setBusiness] = useState<BusinessInfo | null>(null);
+  const [activeDeals, setActiveDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("media");
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    const fetchBusiness = async () => {
+    const fetchData = async () => {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return;
 
+        // Fetch business info
         const { data: businessData } = await supabase
           .from("business")
-          .select("id")
+          .select("id, city")
           .eq("owner_user_id", user.id)
-          .single();
+          .maybeSingle();
 
         if (businessData) {
-          setBusinessId(businessData.id);
+          setBusiness(businessData);
+
+          // Fetch active deals for this business
+          const { data: dealsData } = await supabase
+            .from("deal")
+            .select("id, title, discount_percent, discount_amount")
+            .eq("business_id", businessData.id)
+            .eq("status", "active");
+
+          setActiveDeals(dealsData || []);
         }
       } catch (error) {
         console.error("Error fetching business:", error);
@@ -39,7 +67,12 @@ export default function MerchantMedia() {
       }
     };
 
-    fetchBusiness();
+    fetchData();
+  }, []);
+
+  const handlePostCreated = useCallback(() => {
+    // Trigger grid refresh by incrementing key
+    setRefreshKey((k) => k + 1);
   }, []);
 
   if (loading) {
@@ -61,7 +94,7 @@ export default function MerchantMedia() {
     );
   }
 
-  if (!businessId) {
+  if (!business) {
     return (
       <div className="flex items-center justify-center h-64">
         <p className="text-muted-foreground">No business found</p>
@@ -72,7 +105,18 @@ export default function MerchantMedia() {
   return (
     <div className="space-y-0">
       {/* Instagram-style Header */}
-      <MerchantProfileHeader businessId={businessId} />
+      <MerchantProfileHeader businessId={business.id} />
+
+      {/* Add Button */}
+      <div className="flex justify-end px-4 py-2 border-b">
+        <Button
+          size="sm"
+          onClick={() => setCreateDialogOpen(true)}
+        >
+          <Plus className="h-4 w-4 mr-1" />
+          Add Post
+        </Button>
+      </div>
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
@@ -94,7 +138,7 @@ export default function MerchantMedia() {
         </TabsList>
 
         <TabsContent value="media" className="mt-0">
-          <MerchantMediaGrid businessId={businessId} />
+          <MerchantMediaGrid key={refreshKey} businessId={business.id} />
         </TabsContent>
 
         <TabsContent value="deals" className="mt-0 p-4">
@@ -106,6 +150,16 @@ export default function MerchantMedia() {
           </div>
         </TabsContent>
       </Tabs>
+
+      {/* Create Post Dialog */}
+      <CreatePostDialog
+        open={createDialogOpen}
+        onOpenChange={setCreateDialogOpen}
+        businessId={business.id}
+        businessCity={business.city || "Unknown"}
+        activeDeals={activeDeals}
+        onPostCreated={handlePostCreated}
+      />
     </div>
   );
 }
