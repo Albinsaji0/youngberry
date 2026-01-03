@@ -7,18 +7,29 @@ export async function followBusiness(
   userId: string,
   businessId: string
 ): Promise<void> {
-  const { error } = await supabase.from("business_follow").upsert(
-    {
-      student_user_id: userId,
-      business_id: businessId,
-    },
-    {
-      onConflict: "student_user_id,business_id",
-      ignoreDuplicates: true,
-    }
-  );
+  // First check if already following to avoid constraint errors
+  const { data: existing } = await supabase
+    .from("business_follow")
+    .select("id")
+    .eq("student_user_id", userId)
+    .eq("business_id", businessId)
+    .maybeSingle();
+
+  if (existing) {
+    // Already following, no action needed
+    return;
+  }
+
+  const { error } = await supabase.from("business_follow").insert({
+    student_user_id: userId,
+    business_id: businessId,
+  });
 
   if (error) {
+    // Ignore duplicate key errors (race condition)
+    if (error.code === "23505") {
+      return;
+    }
     throw new Error(error.message);
   }
 }
