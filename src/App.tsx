@@ -41,6 +41,7 @@ import BusinessServices from "./pages/business/Services";
 import BusinessBookings from "./pages/business/Bookings";
 import BusinessTools from "./pages/business/Tools";
 import BusinessPosts from "./pages/business/Posts";
+import BusinessMedia from "./pages/business/Media";
 import BusinessSupport from "./pages/business/Support";
 import BusinessRedemptions from "./pages/business/Redemptions";
 import BusinessDealHistory from "./pages/business/DealHistory";
@@ -122,6 +123,7 @@ const App = () => (
             <Route path="qr" element={<QRCodes />} />
             <Route path="tools" element={<BusinessTools />} />
             <Route path="posts" element={<BusinessPosts />} />
+            <Route path="media" element={<BusinessMedia />} />
             <Route path="support" element={<BusinessSupport />} />
             <Route path="settings" element={<BusinessSettings />} />
           </Route>
