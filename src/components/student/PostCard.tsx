@@ -181,9 +181,9 @@ export function PostCard({ post, onReaction, isReacting }: PostCardProps) {
 
   return (
     <Card className="overflow-hidden rounded-2xl shadow-md hover:shadow-lg transition-shadow duration-300">
-      {/* Post Header - Tappable to go to business profile */}
+      {/* Post Header - Tappable to go to post detail */}
       <button
-        onClick={() => navigate(`/student/business/${post.business.id}`)}
+        onClick={handleNavigateToPost}
         className="w-full p-3 flex items-center gap-3 hover:bg-muted/30 transition-colors text-left"
       >
         <div className="h-10 w-10 rounded-full bg-muted overflow-hidden flex items-center justify-center ring-2 ring-primary/5">
