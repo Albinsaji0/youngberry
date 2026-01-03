@@ -1,20 +1,10 @@
-import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { useMerchantMediaPosts } from "@/hooks/useMerchantMediaPosts";
 import { PostTile } from "@/components/business/PostTile";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { Image, RefreshCw, AlertCircle } from "lucide-react";
-
-const PAGE_SIZE = 24;
-
-interface PostTileData {
-  id: string;
-  media_url: string;
-  media_type: string;
-  created_at: string;
-}
 
 interface MerchantMediaGridProps {
   businessId: string;
@@ -28,64 +18,14 @@ interface MerchantMediaGridProps {
  */
 export function MerchantMediaGrid({ businessId }: MerchantMediaGridProps) {
   const navigate = useNavigate();
-  const [items, setItems] = useState<PostTileData[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
-  const [hasMore, setHasMore] = useState(true);
-  
-  const inFlightRef = useRef(false);
-  const seenIdsRef = useRef(new Set<string>());
-
-  const fetchPosts = useCallback(
-    async (isRefresh: boolean) => {
-      if (inFlightRef.current) return;
-
-      inFlightRef.current = true;
-      setLoading(true);
-      setError(null);
-
-      try {
-        const offset = isRefresh ? 0 : items.length;
-
-        const { data, error: fetchError } = await supabase
-          .from("merchant_post")
-          .select("id, media_url, media_type, created_at")
-          .eq("business_id", businessId)
-          .order("created_at", { ascending: false })
-          .range(offset, offset + PAGE_SIZE - 1);
-
-        if (fetchError) throw new Error(fetchError.message);
-
-        const newPosts = data ?? [];
-
-        if (isRefresh) {
-          seenIdsRef.current = new Set(newPosts.map((p) => p.id));
-          setItems(newPosts);
-        } else {
-          const uniqueNewPosts = newPosts.filter((p) => {
-            if (seenIdsRef.current.has(p.id)) return false;
-            seenIdsRef.current.add(p.id);
-            return true;
-          });
-          setItems((prev) => [...prev, ...uniqueNewPosts]);
-        }
-
-        setHasMore(newPosts.length === PAGE_SIZE);
-      } catch (err) {
-        setError(err instanceof Error ? err : new Error("Failed to fetch posts"));
-      } finally {
-        setLoading(false);
-        inFlightRef.current = false;
-      }
-    },
-    [businessId, items.length]
-  );
-
-  useEffect(() => {
-    if (businessId) {
-      fetchPosts(true);
-    }
-  }, [businessId]);
+  const {
+    items,
+    loading,
+    error,
+    hasMore,
+    refresh,
+    loadMore,
+  } = useMerchantMediaPosts(businessId);
 
   const handlePostClick = (postId: string) => {
     // Navigate to post detail (same as student view)
@@ -93,13 +33,11 @@ export function MerchantMediaGrid({ businessId }: MerchantMediaGridProps) {
   };
 
   const handleRetry = () => {
-    fetchPosts(true);
+    refresh();
   };
 
   const handleLoadMore = () => {
-    if (hasMore && !loading) {
-      fetchPosts(false);
-    }
+    loadMore();
   };
 
   // Loading skeleton
