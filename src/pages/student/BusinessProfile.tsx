@@ -114,7 +114,7 @@ export default function BusinessProfile() {
 
   return (
     <div className="min-h-screen bg-background pb-20" onScroll={handleScroll}>
-      {/* Header */}
+      {/* Header - Fixed */}
       <header className="sticky top-0 z-50 bg-background/95 backdrop-blur border-b">
         <div className="max-w-lg mx-auto px-4 py-3 flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
@@ -124,48 +124,46 @@ export default function BusinessProfile() {
         </div>
       </header>
 
-      {/* Profile Header */}
-      <div className="max-w-lg mx-auto px-4 py-4">
-        <div className="flex items-start gap-4">
-          {/* Avatar */}
+      {/* Cover/Hero Image */}
+      <div className="max-w-lg mx-auto">
+        <div className="relative h-40 bg-muted">
           {profile.main_image_url ? (
             <img
               src={profile.main_image_url}
-              alt={profile.name}
-              className="h-20 w-20 rounded-full object-cover border-2 border-border"
+              alt={`${profile.name} cover`}
+              className="h-full w-full object-cover"
             />
           ) : (
-            <div className="h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center border-2 border-border">
+            <div className="h-full w-full bg-gradient-to-br from-primary/20 to-primary/5" />
+          )}
+          {/* Gradient overlay for text readability */}
+          <div className="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-transparent" />
+        </div>
+      </div>
+
+      {/* Profile Header - Overlapping avatar */}
+      <div className="max-w-lg mx-auto px-4 -mt-10 relative z-10">
+        <div className="flex items-end gap-4">
+          {/* Avatar - overlaps cover */}
+          {profile.logo_url ? (
+            <img
+              src={profile.logo_url}
+              alt={profile.name}
+              className="h-20 w-20 rounded-full object-cover border-4 border-background shadow-lg"
+            />
+          ) : (
+            <div className="h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center border-4 border-background shadow-lg">
               <span className="text-2xl font-bold text-primary">
                 {profile.name.charAt(0).toUpperCase()}
               </span>
             </div>
           )}
 
-          {/* Info */}
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h2 className="text-lg font-semibold truncate">{profile.name}</h2>
-              {profile.is_verified && (
-                <BadgeCheck className="h-5 w-5 text-primary flex-shrink-0" />
-              )}
-            </div>
-            
-            {(profile.city || profile.postcode_area) && (
-              <p className="text-sm text-muted-foreground">
-                {[profile.city, profile.postcode_area].filter(Boolean).join(" • ")}
-              </p>
-            )}
-
-            <p className="text-sm text-muted-foreground mt-1">
-              <span className="font-semibold text-foreground">{followersCount}</span> followers
-            </p>
-
-            {/* Follow Button */}
+          {/* Follow Button - aligned right */}
+          <div className="flex-1 flex justify-end pb-1">
             <Button
               variant={isFollowing ? "outline" : "default"}
               size="sm"
-              className="mt-3"
               onClick={toggleFollow}
               disabled={followLoading || !userId}
             >
@@ -178,6 +176,26 @@ export default function BusinessProfile() {
               )}
             </Button>
           </div>
+        </div>
+
+        {/* Info below avatar */}
+        <div className="mt-3 pb-4">
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-lg font-semibold truncate">{profile.name}</h2>
+            {profile.is_verified && (
+              <BadgeCheck className="h-5 w-5 text-primary flex-shrink-0" />
+            )}
+          </div>
+          
+          {(profile.city || profile.postcode_area) && (
+            <p className="text-sm text-muted-foreground">
+              {[profile.city, profile.postcode_area].filter(Boolean).join(" • ")}
+            </p>
+          )}
+
+          <p className="text-sm text-muted-foreground mt-1">
+            <span className="font-semibold text-foreground">{followersCount}</span> followers
+          </p>
         </div>
       </div>
 

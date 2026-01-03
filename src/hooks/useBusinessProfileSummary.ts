@@ -7,6 +7,7 @@ export interface BusinessProfileSummary {
   city: string | null;
   postcode_area: string | null;
   main_image_url: string | null;
+  logo_url: string | null;
   is_verified: boolean | null;
   followersCount: number;
   isFollowedByMe: boolean;
@@ -36,7 +37,7 @@ export function useBusinessProfileSummary(
         // 1. Fetch business details
         supabase
           .from("business")
-          .select("id, name, city, postcode_area, main_image_url, is_verified")
+          .select("id, name, city, postcode_area, main_image_url, logo_url, is_verified")
           .eq("id", businessId)
           .maybeSingle(),
 

@@ -353,10 +353,10 @@ export default function PostDetailPage() {
             <ArrowLeft className="h-5 w-5" />
           </Button>
           
-          {/* Merchant Info in Header */}
+          {/* Merchant Info in Header - Navigate to business profile */}
           <button 
             className="flex-1 min-w-0 flex items-center gap-3 hover:opacity-80 transition-opacity"
-            onClick={() => {/* Future: navigate to merchant page */}}
+            onClick={() => navigate(`/student/business/${post.business.id}`)}
           >
             <div className="h-10 w-10 rounded-full bg-muted overflow-hidden flex items-center justify-center shrink-0 ring-2 ring-primary/10 shadow-sm">
               {post.business.logo_url ? (
