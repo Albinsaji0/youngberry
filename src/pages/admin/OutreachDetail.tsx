@@ -812,9 +812,17 @@ export default function AdminOutreachDetail() {
           {(lead.stage === "accepted" || lead.stage === "onboarded") && (
             <TabsContent value="onboarding" className="space-y-4">
               <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Onboarding Progress</CardTitle>
-                  <CardDescription>{completedTasksCount} of {tasks.length} tasks completed</CardDescription>
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                    <CardTitle className="text-base">Onboarding Progress</CardTitle>
+                    <CardDescription>{completedTasksCount} of {tasks.length} tasks completed</CardDescription>
+                  </div>
+                  <Button size="sm" variant="outline" asChild>
+                    <Link to={`/admin/outreach/${lead.id}/onboarding`}>
+                      <ExternalLink className="h-4 w-4 mr-1" />
+                      Full View
+                    </Link>
+                  </Button>
                 </CardHeader>
                 <CardContent>
                   <div className="h-2 bg-muted rounded-full overflow-hidden mb-4">
@@ -825,7 +833,7 @@ export default function AdminOutreachDetail() {
                   </div>
 
                   <div className="space-y-2">
-                    {tasks.map((task) => (
+                    {tasks.slice(0, 5).map((task) => (
                       <div
                         key={task.id}
                         className={cn(
@@ -852,6 +860,13 @@ export default function AdminOutreachDetail() {
                         </div>
                       </div>
                     ))}
+                    {tasks.length > 5 && (
+                      <Button variant="link" size="sm" className="w-full" asChild>
+                        <Link to={`/admin/outreach/${lead.id}/onboarding`}>
+                          View all {tasks.length} tasks
+                        </Link>
+                      </Button>
+                    )}
                   </div>
                 </CardContent>
               </Card>
