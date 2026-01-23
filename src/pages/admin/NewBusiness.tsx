@@ -1,7 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
-import { linkLeadToBusiness } from "@/lib/outreach";
+import { adminCreateBusiness } from "@/lib/adminBusinessApi";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,68 +39,33 @@ export default function NewBusiness() {
     setLoading(true);
 
     try {
-      // Create user account
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/`,
-        },
+      // Use edge function to create business with owner account
+      const result = await adminCreateBusiness({
+        owner_email: email,
+        owner_password: password,
+        business_name: businessName,
+        address: address || null,
+        city: city || null,
+        postcode: postcode || null,
+        postcode_area: postcode ? postcode.split(" ")[0].toUpperCase() : null,
+        latitude: latitude ? parseFloat(latitude) : null,
+        longitude: longitude ? parseFloat(longitude) : null,
+        lead_id: leadId || null, // Automatically links lead if provided
       });
 
-      if (authError) throw authError;
-      if (!authData.user) throw new Error("Failed to create user");
-
-      // Add business role
-      const { error: roleError } = await supabase
-        .from("user_roles")
-        .insert({ user_id: authData.user.id, role: "business" });
-
-      if (roleError) throw roleError;
-
-      // Create business record
-      const { data: businessData, error: businessError } = await supabase
-        .from("business")
-        .insert({
-          owner_user_id: authData.user.id,
-          name: businessName,
-          address,
-          city,
-          postcode,
-          latitude: latitude ? parseFloat(latitude) : null,
-          longitude: longitude ? parseFloat(longitude) : null,
-        })
-        .select()
-        .single();
-
-      if (businessError) throw businessError;
-
-      // If created from a lead, link them
-      if (leadId && businessData) {
-        try {
-          await linkLeadToBusiness(leadId, businessData.id);
-          toast({ title: "Business created and linked to lead!" });
-          navigate(`/admin/outreach/${leadId}`);
-          return;
-        } catch (linkError) {
-          console.error("Failed to link lead:", linkError);
-          // Still show success but warn about linking
-          toast({ 
-            title: "Business created", 
-            description: "But failed to link to lead. You can link manually.",
-            variant: "default"
-          });
-        }
+      if (leadId) {
+        toast({ title: "Business created and linked to lead!" });
+        navigate(`/admin/outreach/${leadId}`);
       } else {
         toast({ title: "Business created successfully!" });
+        navigate("/admin/businesses");
       }
-
-      navigate("/admin/businesses");
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Unknown error";
       toast({
         variant: "destructive",
         title: "Failed to create business",
-        description: error.message,
+        description: message,
       });
     } finally {
       setLoading(false);
