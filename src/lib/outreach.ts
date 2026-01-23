@@ -10,6 +10,47 @@ import {
 } from "@/types/crm";
 
 // =============================================================================
+// AUDIT LOG HELPER
+// =============================================================================
+
+type OutreachActionType =
+  | "create_lead"
+  | "update_lead"
+  | "delete_lead"
+  | "change_lead_stage"
+  | "set_lead_followup"
+  | "reject_lead"
+  | "toggle_onboarding_task"
+  | "add_onboarding_task"
+  | "link_lead_to_business";
+
+/**
+ * Log an admin action to the audit_log table
+ * Non-blocking - failures are logged but don't throw
+ */
+async function logAdminAction(
+  actionType: OutreachActionType,
+  entityId: string | null,
+  metadata: Record<string, unknown>
+): Promise<void> {
+  try {
+    const { data: userData } = await supabase.auth.getUser();
+    if (!userData.user) return;
+
+    await supabase.from("audit_log").insert([{
+      admin_user_id: userData.user.id,
+      action_type: actionType,
+      entity_type: "merchant_lead",
+      entity_id: entityId,
+      metadata,
+    }] as any);
+  } catch (error) {
+    // Non-blocking - log error but don't throw
+    console.error("Failed to log audit action:", error);
+  }
+}
+
+// =============================================================================
 // LEAD MUTATIONS
 // =============================================================================
 
@@ -27,7 +68,17 @@ export async function createLead(payload: MerchantLeadInsert): Promise<MerchantL
     throw new Error(`Failed to create lead: ${error.message}`);
   }
 
-  return data as MerchantLead;
+  const lead = data as MerchantLead;
+
+  // Log audit
+  await logAdminAction("create_lead", lead.id, {
+    name: lead.name,
+    category: lead.category,
+    postcode_area: lead.postcode_area,
+    source: lead.source,
+  });
+
+  return lead;
 }
 
 /**
@@ -41,6 +92,13 @@ export async function updateLead(
     throw new Error("Lead ID is required");
   }
 
+  // Get current lead for audit comparison
+  const { data: currentLead } = await supabase
+    .from("merchant_lead")
+    .select("name, stage, assigned_admin_id")
+    .eq("id", leadId)
+    .single();
+
   const { data, error } = await supabase
     .from("merchant_lead")
     .update(patch)
@@ -52,7 +110,28 @@ export async function updateLead(
     throw new Error(`Failed to update lead: ${error.message}`);
   }
 
-  return data as MerchantLead;
+  const lead = data as MerchantLead;
+
+  // Only log audit for important field changes
+  const importantFields = ["name", "stage", "assigned_admin_id", "category", "postcode_area"];
+  const changedFields = Object.keys(patch).filter(
+    (key) => importantFields.includes(key) && patch[key as keyof MerchantLeadUpdate] !== undefined
+  );
+
+  if (changedFields.length > 0) {
+    await logAdminAction("update_lead", leadId, {
+      name: lead.name,
+      changed_fields: changedFields,
+      previous_values: currentLead ? Object.fromEntries(
+        changedFields.map((f) => [f, (currentLead as Record<string, unknown>)[f]])
+      ) : {},
+      new_values: Object.fromEntries(
+        changedFields.map((f) => [f, patch[f as keyof MerchantLeadUpdate]])
+      ),
+    });
+  }
+
+  return lead;
 }
 
 /**
@@ -63,6 +142,13 @@ export async function deleteLead(leadId: string): Promise<void> {
     throw new Error("Lead ID is required");
   }
 
+  // Get lead name for audit before deletion
+  const { data: lead } = await supabase
+    .from("merchant_lead")
+    .select("name")
+    .eq("id", leadId)
+    .single();
+
   const { error } = await supabase
     .from("merchant_lead")
     .delete()
@@ -71,6 +157,11 @@ export async function deleteLead(leadId: string): Promise<void> {
   if (error) {
     throw new Error(`Failed to delete lead: ${error.message}`);
   }
+
+  // Log audit
+  await logAdminAction("delete_lead", leadId, {
+    name: (lead as { name: string } | null)?.name || "Unknown",
+  });
 }
 
 // =============================================================================
@@ -141,7 +232,7 @@ export async function changeLeadStage(
   // Get current lead to log the transition
   const { data: currentLead, error: fetchError } = await supabase
     .from("merchant_lead")
-    .select("stage")
+    .select("name, stage")
     .eq("id", leadId)
     .single();
 
@@ -149,7 +240,8 @@ export async function changeLeadStage(
     throw new Error(`Failed to fetch lead: ${fetchError.message}`);
   }
 
-  const oldStage = (currentLead as { stage: LeadStage }).stage;
+  const oldStage = (currentLead as { stage: LeadStage; name: string }).stage;
+  const leadName = (currentLead as { stage: LeadStage; name: string }).name;
 
   // Update stage
   const { data: updatedLead, error: updateError } = await supabase
@@ -168,6 +260,14 @@ export async function changeLeadStage(
   await addLeadActivity(leadId, "status_change", activityNote, {
     old_stage: oldStage,
     new_stage: newStage,
+  });
+
+  // Log audit
+  await logAdminAction("change_lead_stage", leadId, {
+    name: leadName,
+    old_stage: oldStage,
+    new_stage: newStage,
+    note: note || null,
   });
 
   return updatedLead as MerchantLead;
@@ -189,6 +289,13 @@ export async function setFollowUp(
     throw new Error("Lead ID is required");
   }
 
+  // Get lead name for audit
+  const { data: leadData } = await supabase
+    .from("merchant_lead")
+    .select("name")
+    .eq("id", leadId)
+    .single();
+
   // Update follow-up date
   const { data: updatedLead, error } = await supabase
     .from("merchant_lead")
@@ -206,6 +313,13 @@ export async function setFollowUp(
   const activityNote = note || `Follow-up scheduled for ${formattedDate}`;
   await addLeadActivity(leadId, "followup_set", activityNote, {
     next_follow_up_at: nextFollowUpAt,
+  });
+
+  // Log audit
+  await logAdminAction("set_lead_followup", leadId, {
+    name: (leadData as { name: string } | null)?.name || "Unknown",
+    next_follow_up_at: nextFollowUpAt,
+    note: note || null,
   });
 
   return updatedLead as MerchantLead;
@@ -251,6 +365,13 @@ export async function toggleOnboardingTask(
 
   const { data: userData } = await supabase.auth.getUser();
 
+  // Get task and lead info for audit
+  const { data: taskData } = await supabase
+    .from("merchant_onboarding_task")
+    .select("lead_id, label")
+    .eq("id", taskId)
+    .single();
+
   const updatePayload: {
     is_completed: boolean;
     completed_at: string | null;
@@ -277,7 +398,18 @@ export async function toggleOnboardingTask(
     throw new Error(`Failed to update task: ${error.message}`);
   }
 
-  return data as MerchantOnboardingTask;
+  const task = data as MerchantOnboardingTask;
+
+  // Log audit
+  if (taskData) {
+    await logAdminAction("toggle_onboarding_task", (taskData as { lead_id: string }).lead_id, {
+      task_id: taskId,
+      task_label: (taskData as { label: string }).label,
+      is_completed: isCompleted,
+    });
+  }
+
+  return task;
 }
 
 /**
@@ -306,7 +438,16 @@ export async function addOnboardingTask(
     throw new Error(`Failed to add task: ${error.message}`);
   }
 
-  return data as MerchantOnboardingTask;
+  const task = data as MerchantOnboardingTask;
+
+  // Log audit
+  await logAdminAction("add_onboarding_task", leadId, {
+    task_id: task.id,
+    task_key: taskKey,
+    label: label,
+  });
+
+  return task;
 }
 
 // =============================================================================
@@ -325,6 +466,13 @@ export async function rejectLead(
     throw new Error("Lead ID is required");
   }
 
+  // Get lead name for audit
+  const { data: leadData } = await supabase
+    .from("merchant_lead")
+    .select("name, stage")
+    .eq("id", leadId)
+    .single();
+
   const { data, error } = await supabase
     .from("merchant_lead")
     .update({
@@ -340,10 +488,18 @@ export async function rejectLead(
     throw new Error(`Failed to reject lead: ${error.message}`);
   }
 
-  // Log status change
+  // Log status change activity
   await addLeadActivity(leadId, "status_change", `Lead rejected: ${reason}`, {
     new_stage: "rejected",
     rejection_reason: reason,
+  });
+
+  // Log audit
+  await logAdminAction("reject_lead", leadId, {
+    name: (leadData as { name: string; stage: string } | null)?.name || "Unknown",
+    previous_stage: (leadData as { name: string; stage: string } | null)?.stage || "unknown",
+    rejection_reason: reason,
+    rejection_notes: notes || null,
   });
 
   return data as MerchantLead;
@@ -364,6 +520,12 @@ export async function linkLeadToBusiness(
     throw new Error("Lead ID and Business ID are required");
   }
 
+  // Get lead and business info for audit
+  const [leadResult, businessResult] = await Promise.all([
+    supabase.from("merchant_lead").select("name, stage").eq("id", leadId).single(),
+    supabase.from("business").select("name").eq("id", businessId).single(),
+  ]);
+
   const { data, error } = await supabase
     .from("merchant_lead")
     .update({
@@ -381,6 +543,14 @@ export async function linkLeadToBusiness(
   await addLeadActivity(leadId, "status_change", "Lead onboarded and linked to business", {
     linked_business_id: businessId,
     new_stage: "onboarded",
+  });
+
+  // Log audit
+  await logAdminAction("link_lead_to_business", leadId, {
+    lead_name: (leadResult.data as { name: string } | null)?.name || "Unknown",
+    business_id: businessId,
+    business_name: (businessResult.data as { name: string } | null)?.name || "Unknown",
+    previous_stage: (leadResult.data as { stage: string } | null)?.stage || "unknown",
   });
 
   return data as MerchantLead;
