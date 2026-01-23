@@ -2066,6 +2066,43 @@ export type Database = {
         Returns: boolean
       }
       longtransactionsenabled: { Args: never; Returns: boolean }
+      nearby_businesses: {
+        Args: {
+          center_lat: number
+          center_lng: number
+          limit_count?: number
+          radius_km?: number
+        }
+        Returns: {
+          address: string
+          avg_discount_percent: number
+          avg_ticket_value: number
+          banner_url: string
+          boost_credits: number
+          category: string
+          city: string
+          distance_meters: number
+          id: string
+          is_suspended: boolean
+          is_verified: boolean
+          latitude: number
+          logo_url: string
+          longitude: number
+          loyalty_enabled: boolean
+          main_image_url: string
+          name: string
+          opening_hours: Json
+          owner_user_id: string
+          phone_number: string
+          postcode: string
+          postcode_area: string
+          postcode_prefix: string
+          supports_bookings: boolean
+          supports_orders: boolean
+          tags: string[]
+          website_url: string
+        }[]
+      }
       populate_geometry_columns:
         | { Args: { tbl_oid: unknown; use_typmod?: boolean }; Returns: number }
         | { Args: { use_typmod?: boolean }; Returns: string }
