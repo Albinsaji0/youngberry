@@ -12,8 +12,12 @@ import {
   rejectLead,
   linkLeadToBusiness,
 } from "@/lib/outreach";
+import { getErrorToast } from "@/lib/supabaseErrors";
 import { LeadStage, LEAD_STAGES, ACTIVITY_TYPES, ActivityType } from "@/types/crm";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { OutreachDetailSkeleton } from "@/components/admin/OutreachLoadingState";
+import { OutreachNotFound } from "@/components/admin/OutreachEmptyState";
+import { OutreachErrorState } from "@/components/admin/OutreachErrorState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -67,7 +71,7 @@ export default function AdminOutreachDetail() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const { lead, activities, tasks, loading, refetch } = useMerchantLead(id);
+  const { lead, activities, tasks, loading, error, refetch } = useMerchantLead(id);
 
   // Admin users list
   const [adminUsers, setAdminUsers] = useState<AdminUser[]>([]);
@@ -165,18 +169,47 @@ export default function AdminOutreachDetail() {
     isPast(new Date(lead.next_follow_up_at)) && 
     ["approached", "accepted"].includes(lead.stage);
 
+  // Loading state
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <p className="text-muted-foreground">Loading lead...</p>
+      <div className="min-h-screen bg-background">
+        <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/admin/outreach">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back to Outreach
+            </Link>
+          </Button>
+          <OutreachDetailSkeleton />
+        </div>
       </div>
     );
   }
 
+  // Error state
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/admin/outreach">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back to Outreach
+            </Link>
+          </Button>
+          <OutreachErrorState error={error} onRetry={refetch} />
+        </div>
+      </div>
+    );
+  }
+
+  // Not found state
   if (!lead) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <p className="text-muted-foreground">Lead not found</p>
+      <div className="min-h-screen bg-background">
+        <div className="max-w-4xl mx-auto px-4 py-6">
+          <OutreachNotFound />
+        </div>
       </div>
     );
   }
@@ -194,8 +227,8 @@ export default function AdminOutreachDetail() {
       setShowAddActivity(false);
       setActivityNote("");
       refetch();
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to add activity", variant: "destructive" });
+    } catch (err) {
+      toast(getErrorToast(err));
     }
   };
 
@@ -208,8 +241,8 @@ export default function AdminOutreachDetail() {
       toast({ title: "Note added" });
       setQuickNote("");
       refetch();
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to add note", variant: "destructive" });
+    } catch (err) {
+      toast(getErrorToast(err));
     } finally {
       setAddingQuickNote(false);
     }
@@ -225,8 +258,8 @@ export default function AdminOutreachDetail() {
       setFollowUpDate(undefined);
       setFollowUpNote("");
       refetch();
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to set follow-up", variant: "destructive" });
+    } catch (err) {
+      toast(getErrorToast(err));
     }
   };
 
@@ -243,8 +276,8 @@ export default function AdminOutreachDetail() {
       setRejectionReason("");
       setRejectionNotes("");
       refetch();
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to reject lead", variant: "destructive" });
+    } catch (err) {
+      toast(getErrorToast(err));
     }
   };
 
@@ -258,8 +291,8 @@ export default function AdminOutreachDetail() {
       setNewStage(null);
       setStageNote("");
       refetch();
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to change stage", variant: "destructive" });
+    } catch (err) {
+      toast(getErrorToast(err));
     }
   };
 
@@ -273,8 +306,8 @@ export default function AdminOutreachDetail() {
       await changeLeadStage(lead.id, stage);
       toast({ title: "Stage updated", description: `Moved to ${stage}` });
       refetch();
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to change stage", variant: "destructive" });
+    } catch (err) {
+      toast(getErrorToast(err));
     }
   };
 
@@ -282,8 +315,8 @@ export default function AdminOutreachDetail() {
     try {
       await toggleOnboardingTask(taskId, isCompleted);
       refetch();
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to update task", variant: "destructive" });
+    } catch (err) {
+      toast(getErrorToast(err));
     }
   };
 
@@ -292,8 +325,8 @@ export default function AdminOutreachDetail() {
       await updateLead(lead.id, { assigned_admin_id: adminId });
       toast({ title: adminId ? "Admin assigned" : "Admin unassigned" });
       refetch();
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to assign admin", variant: "destructive" });
+    } catch (err) {
+      toast(getErrorToast(err));
     }
   };
 
@@ -308,8 +341,8 @@ export default function AdminOutreachDetail() {
       setBusinessSearchQuery("");
       setBusinessResults([]);
       refetch();
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to link business", variant: "destructive" });
+    } catch (err) {
+      toast(getErrorToast(err));
     }
   };
 

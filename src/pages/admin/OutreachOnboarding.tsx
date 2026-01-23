@@ -7,7 +7,11 @@ import {
   addOnboardingTask,
   changeLeadStage,
 } from "@/lib/outreach";
+import { getErrorToast } from "@/lib/supabaseErrors";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { OutreachOnboardingSkeleton } from "@/components/admin/OutreachLoadingState";
+import { OutreachNotFound } from "@/components/admin/OutreachEmptyState";
+import { OutreachErrorState } from "@/components/admin/OutreachErrorState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -36,7 +40,7 @@ export default function AdminOutreachOnboarding() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  const { lead, tasks, loading, refetch } = useMerchantLead(id);
+  const { lead, tasks, loading, error, refetch } = useMerchantLead(id);
 
   // Dialog states
   const [showAddTask, setShowAddTask] = useState(false);
@@ -48,18 +52,50 @@ export default function AdminOutreachOnboarding() {
   const [taskNote, setTaskNote] = useState("");
   const [saving, setSaving] = useState(false);
 
+  // Loading state
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <p className="text-muted-foreground">Loading...</p>
+      <div className="min-h-screen bg-background">
+        <div className="max-w-3xl mx-auto px-4 py-6 space-y-6">
+          <Button variant="ghost" size="sm" asChild>
+            <Link to={`/admin/outreach/${id}`}>
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back to Lead Details
+            </Link>
+          </Button>
+          <div>
+            <h1 className="text-2xl font-bold">Onboarding Checklist</h1>
+          </div>
+          <OutreachOnboardingSkeleton />
+        </div>
       </div>
     );
   }
 
+  // Error state
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="max-w-3xl mx-auto px-4 py-6 space-y-6">
+          <Button variant="ghost" size="sm" asChild>
+            <Link to={`/admin/outreach/${id}`}>
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back to Lead Details
+            </Link>
+          </Button>
+          <OutreachErrorState error={error} onRetry={refetch} />
+        </div>
+      </div>
+    );
+  }
+
+  // Not found state
   if (!lead) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <p className="text-muted-foreground">Lead not found</p>
+      <div className="min-h-screen bg-background">
+        <div className="max-w-3xl mx-auto px-4 py-6">
+          <OutreachNotFound />
+        </div>
       </div>
     );
   }
@@ -75,8 +111,8 @@ export default function AdminOutreachOnboarding() {
     try {
       await toggleOnboardingTask(taskId, isCompleted, currentNote);
       refetch();
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to update task", variant: "destructive" });
+    } catch (err) {
+      toast(getErrorToast(err));
     }
   };
 
@@ -94,8 +130,8 @@ export default function AdminOutreachOnboarding() {
       setShowAddTask(false);
       setNewTaskLabel("");
       refetch();
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to add task", variant: "destructive" });
+    } catch (err) {
+      toast(getErrorToast(err));
     } finally {
       setSaving(false);
     }
@@ -121,8 +157,8 @@ export default function AdminOutreachOnboarding() {
       setEditingTaskId(null);
       setTaskNote("");
       refetch();
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to save note", variant: "destructive" });
+    } catch (err) {
+      toast(getErrorToast(err));
     } finally {
       setSaving(false);
     }
@@ -133,8 +169,8 @@ export default function AdminOutreachOnboarding() {
       await changeLeadStage(lead.id, "onboarded", "All onboarding tasks completed");
       toast({ title: "Lead marked as onboarded!", description: "All tasks completed successfully" });
       navigate(`/admin/outreach/${lead.id}`);
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to update stage", variant: "destructive" });
+    } catch (err) {
+      toast(getErrorToast(err));
     }
   };
 
