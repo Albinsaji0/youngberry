@@ -71,10 +71,10 @@ export default function AdminAuditLog() {
   };
 
   const getActionBadgeVariant = (action: string) => {
-    if (action.includes("suspend") || action.includes("pause") || action.includes("delete")) {
+    if (action.includes("suspend") || action.includes("pause") || action.includes("delete") || action.includes("reject")) {
       return "destructive";
     }
-    if (action.includes("create") || action.includes("activate")) {
+    if (action.includes("create") || action.includes("activate") || action.includes("link")) {
       return "default";
     }
     return "secondary";
@@ -111,6 +111,13 @@ export default function AdminAuditLog() {
                 <SelectItem value="unfeature_deal">Unfeature Deal</SelectItem>
                 <SelectItem value="create_category">Create Category</SelectItem>
                 <SelectItem value="update_global_settings">Update Settings</SelectItem>
+                <SelectItem value="create_lead">Create Lead</SelectItem>
+                <SelectItem value="update_lead">Update Lead</SelectItem>
+                <SelectItem value="change_lead_stage">Change Lead Stage</SelectItem>
+                <SelectItem value="set_lead_followup">Set Lead Follow-up</SelectItem>
+                <SelectItem value="reject_lead">Reject Lead</SelectItem>
+                <SelectItem value="toggle_onboarding_task">Toggle Onboarding Task</SelectItem>
+                <SelectItem value="link_lead_to_business">Link Lead to Business</SelectItem>
               </SelectContent>
             </Select>
           </CardContent>
@@ -137,17 +144,24 @@ export default function AdminAuditLog() {
                     <p className="text-sm">
                       <span className="font-medium">{entry.admin_email}</span>
                       {" "}
-                      {entry.action_type.includes("suspend") && "suspended"}
+                      {entry.action_type.includes("suspend") && !entry.action_type.includes("unsuspend") && "suspended"}
                       {entry.action_type.includes("unsuspend") && "unsuspended"}
                       {entry.action_type.includes("pause") && "paused"}
                       {entry.action_type.includes("resume") && "resumed"}
                       {entry.action_type.includes("feature") && !entry.action_type.includes("unfeature") && "featured"}
                       {entry.action_type.includes("unfeature") && "unfeatured"}
-                      {entry.action_type.includes("create") && "created"}
-                      {entry.action_type.includes("update") && "updated"}
+                      {entry.action_type === "create_lead" && "created lead"}
+                      {entry.action_type === "update_lead" && "updated lead"}
+                      {entry.action_type === "change_lead_stage" && "changed stage of"}
+                      {entry.action_type === "set_lead_followup" && "set follow-up for"}
+                      {entry.action_type === "reject_lead" && "rejected lead"}
+                      {entry.action_type === "toggle_onboarding_task" && "toggled onboarding task for"}
+                      {entry.action_type === "link_lead_to_business" && "linked lead to business"}
+                      {entry.action_type === "create_category" && "created category"}
+                      {entry.action_type.includes("update") && entry.action_type !== "update_lead" && "updated"}
                       {entry.action_type.includes("delete") && "deleted"}
                       {" "}
-                      {entry.metadata?.email || entry.metadata?.deal_title || entry.metadata?.name || "an item"}
+                      {entry.metadata?.name || entry.metadata?.lead_name || entry.metadata?.email || entry.metadata?.deal_title || "an item"}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {format(new Date(entry.created_at), "MMM dd, yyyy 'at' HH:mm")}
