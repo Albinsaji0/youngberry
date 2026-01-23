@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { format, formatDistanceToNow, isPast } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useMerchantLeads } from "@/hooks/useMerchantLeads";
@@ -34,16 +34,21 @@ import {
 
 export default function AdminOutreach() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
 
+  // Read initial values from URL params
+  const initialStage = (searchParams.get("stage") as LeadStage) || "to_contact";
+  const initialOverdue = searchParams.get("overdue") === "true";
+
   // Filters
-  const [activeStage, setActiveStage] = useState<LeadStage>("to_contact");
+  const [activeStage, setActiveStage] = useState<LeadStage>(initialStage);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [postcodeFilter, setPostcodeFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [assignedFilter, setAssignedFilter] = useState<string>("all");
-  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [overdueOnly, setOverdueOnly] = useState(initialOverdue);
 
   // Modals
   const [showNewLeadDialog, setShowNewLeadDialog] = useState(false);
