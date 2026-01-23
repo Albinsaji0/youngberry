@@ -1,11 +1,15 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { format, formatDistanceToNow, isPast } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useMerchantLeads } from "@/hooks/useMerchantLeads";
 import { addLeadActivity, setFollowUp, createLead } from "@/lib/outreach";
+import { getErrorToast } from "@/lib/supabaseErrors";
 import { MerchantLead, LeadStage, LEAD_STAGES, MerchantLeadInsert } from "@/types/crm";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { OutreachListSkeleton } from "@/components/admin/OutreachLoadingState";
+import { OutreachEmptyState } from "@/components/admin/OutreachEmptyState";
+import { OutreachErrorState } from "@/components/admin/OutreachErrorState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,6 +34,7 @@ import {
   User,
   ExternalLink,
   AlertCircle,
+  Loader2,
 } from "lucide-react";
 
 export default function AdminOutreach() {
@@ -79,8 +84,15 @@ export default function AdminOutreach() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Fetch leads
-  const { leads, loading, refetch } = useMerchantLeads({
+  // Check if any filters are active
+  const hasActiveFilters = debouncedSearch.length > 0 || 
+    postcodeFilter !== "all" || 
+    categoryFilter !== "all" || 
+    assignedFilter !== "all" || 
+    overdueOnly;
+
+  // Fetch leads with pagination
+  const { leads, loading, loadingMore, error, hasMore, totalCount, refetch, loadMore } = useMerchantLeads({
     stage: activeStage,
     search: debouncedSearch,
     postcode_area: postcodeFilter !== "all" ? postcodeFilter : undefined,
@@ -88,6 +100,36 @@ export default function AdminOutreach() {
     assigned_admin_id: assignedFilter !== "all" ? assignedFilter : undefined,
     overdueOnly,
   });
+
+  // Infinite scroll - intersection observer
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore && !loading && !loadingMore) {
+          loadMore();
+        }
+      },
+      { threshold: 0.1 }
+    );
+
+    if (loadMoreRef.current) {
+      observer.observe(loadMoreRef.current);
+    }
+
+    return () => observer.disconnect();
+  }, [hasMore, loading, loadingMore, loadMore]);
+
+  // Clear all filters
+  const handleClearFilters = useCallback(() => {
+    setSearchQuery("");
+    setDebouncedSearch("");
+    setPostcodeFilter("all");
+    setCategoryFilter("all");
+    setAssignedFilter("all");
+    setOverdueOnly(false);
+  }, []);
 
   // Load filter options
   useEffect(() => {
@@ -132,8 +174,8 @@ export default function AdminOutreach() {
       await addLeadActivity(lead.id, "visit", "Contacted merchant");
       toast({ title: "Marked as contacted", description: lead.name });
       refetch();
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to mark as contacted", variant: "destructive" });
+    } catch (err) {
+      toast(getErrorToast(err));
     }
   };
 
@@ -154,8 +196,8 @@ export default function AdminOutreach() {
       setShowFollowUpDialog(false);
       setSelectedLead(null);
       refetch();
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to set follow-up", variant: "destructive" });
+    } catch (err) {
+      toast(getErrorToast(err));
     }
   };
 
@@ -182,8 +224,8 @@ export default function AdminOutreach() {
       setShowNewLeadDialog(false);
       setNewLeadForm({ name: "", category: "", postcode_area: "", phone: "", email: "", source: "" });
       navigate(`/admin/outreach/${lead.id}`);
-    } catch (error) {
-      toast({ title: "Error", description: "Failed to create lead", variant: "destructive" });
+    } catch (err) {
+      toast(getErrorToast(err));
     } finally {
       setIsCreating(false);
     }
@@ -326,15 +368,43 @@ export default function AdminOutreach() {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center justify-between">
-              <span>{LEAD_STAGES.find((s) => s.value === activeStage)?.label} ({leads.length})</span>
+              <span>
+                {LEAD_STAGES.find((s) => s.value === activeStage)?.label}
+                {!loading && (
+                  <span className="text-muted-foreground font-normal ml-1">
+                    ({leads.length}{totalCount > leads.length ? ` of ${totalCount}` : ""})
+                  </span>
+                )}
+              </span>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {loading ? (
-              <p className="text-muted-foreground text-center py-8">Loading leads...</p>
-            ) : leads.length === 0 ? (
-              <p className="text-muted-foreground text-center py-8">No leads in this stage</p>
-            ) : (
+            {/* Error State */}
+            {error && (
+              <OutreachErrorState 
+                error={error} 
+                onRetry={refetch}
+                compact
+              />
+            )}
+
+            {/* Loading State */}
+            {loading && !error && (
+              <OutreachListSkeleton count={5} />
+            )}
+
+            {/* Empty State */}
+            {!loading && !error && leads.length === 0 && (
+              <OutreachEmptyState
+                stage={activeStage}
+                hasFilters={hasActiveFilters}
+                onClearFilters={handleClearFilters}
+                onAddLead={() => setShowNewLeadDialog(true)}
+              />
+            )}
+
+            {/* Lead List */}
+            {!loading && !error && leads.length > 0 && (
               <div className="space-y-3">
                 {leads.map((lead) => (
                   <LeadListItem
@@ -346,6 +416,22 @@ export default function AdminOutreach() {
                     onOpen={() => navigate(`/admin/outreach/${lead.id}`)}
                   />
                 ))}
+
+                {/* Infinite scroll trigger */}
+                {hasMore && (
+                  <div ref={loadMoreRef} className="py-4 flex justify-center">
+                    {loadingMore ? (
+                      <div className="flex items-center gap-2 text-muted-foreground">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span className="text-sm">Loading more...</span>
+                      </div>
+                    ) : (
+                      <Button variant="ghost" size="sm" onClick={loadMore}>
+                        Load more
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </CardContent>
