@@ -1,35 +1,22 @@
 import { useState } from "react";
-import { useNavigate, useSearchParams, Link } from "react-router-dom";
-import { adminCreateBusiness } from "@/lib/adminBusinessApi";
+import { useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { ArrowLeft, Info } from "lucide-react";
 
 export default function NewBusiness() {
-  const [searchParams] = useSearchParams();
-  const leadId = searchParams.get("leadId");
-  const prefilledName = searchParams.get("name") || "";
-  const prefilledPostcode = searchParams.get("postcode") || "";
-  const prefilledPhone = searchParams.get("phone") || "";
-  const prefilledEmail = searchParams.get("email") || "";
-
-  const [email, setEmail] = useState(prefilledEmail);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [businessName, setBusinessName] = useState(prefilledName);
+  const [businessName, setBusinessName] = useState("");
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("");
-  const [postcode, setPostcode] = useState(prefilledPostcode);
+  const [postcode, setPostcode] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
-  const [notes, setNotes] = useState(
-    prefilledPhone ? `Phone: ${prefilledPhone}` : ""
-  );
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -39,33 +26,45 @@ export default function NewBusiness() {
     setLoading(true);
 
     try {
-      // Use edge function to create business with owner account
-      const result = await adminCreateBusiness({
-        owner_email: email,
-        owner_password: password,
-        business_name: businessName,
-        address: address || null,
-        city: city || null,
-        postcode: postcode || null,
-        postcode_area: postcode ? postcode.split(" ")[0].toUpperCase() : null,
-        latitude: latitude ? parseFloat(latitude) : null,
-        longitude: longitude ? parseFloat(longitude) : null,
-        lead_id: leadId || null, // Automatically links lead if provided
+      // Create user account
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/`,
+        },
       });
 
-      if (leadId) {
-        toast({ title: "Business created and linked to lead!" });
-        navigate(`/admin/outreach/${leadId}`);
-      } else {
-        toast({ title: "Business created successfully!" });
-        navigate("/admin/businesses");
-      }
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "Unknown error";
+      if (authError) throw authError;
+      if (!authData.user) throw new Error("Failed to create user");
+
+      // Add business role
+      const { error: roleError } = await supabase
+        .from("user_roles")
+        .insert({ user_id: authData.user.id, role: "business" });
+
+      if (roleError) throw roleError;
+
+      // Create business record
+      const { error: businessError } = await supabase.from("business").insert({
+        owner_user_id: authData.user.id,
+        name: businessName,
+        address,
+        city,
+        postcode,
+        latitude: latitude ? parseFloat(latitude) : null,
+        longitude: longitude ? parseFloat(longitude) : null,
+      });
+
+      if (businessError) throw businessError;
+
+      toast({ title: "Business created successfully!" });
+      navigate("/admin/businesses");
+    } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Failed to create business",
-        description: message,
+        description: error.message,
       });
     } finally {
       setLoading(false);
@@ -75,35 +74,10 @@ export default function NewBusiness() {
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-2xl mx-auto px-4 py-6">
-        {leadId && (
-          <Button variant="ghost" size="sm" asChild className="mb-4">
-            <Link to={`/admin/outreach/${leadId}`}>
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Lead
-            </Link>
-          </Button>
-        )}
-
-        <AdminPageHeader 
-          title="Add New Business" 
-          subtitle={leadId ? "Creating business from lead" : "Create a new business account"} 
-        />
-
-        {leadId && (
-          <Alert className="mb-4">
-            <Info className="h-4 w-4" />
-            <AlertDescription>
-              This business will be automatically linked to the lead after creation.
-            </AlertDescription>
-          </Alert>
-        )}
-
+        <AdminPageHeader title="Add New Business" subtitle="Create a new business account" />
         <Card>
           <CardHeader>
             <CardTitle>Add New Business</CardTitle>
-            {prefilledName && (
-              <CardDescription>Pre-filled from lead: {prefilledName}</CardDescription>
-            )}
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -199,32 +173,11 @@ export default function NewBusiness() {
                   <p className="text-sm text-amber-600">Both latitude and longitude should be filled in together</p>
                 ) : null}
               </div>
-
-              {notes && (
-                <div className="space-y-2">
-                  <Label htmlFor="notes">Notes (from lead)</Label>
-                  <Textarea
-                    id="notes"
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Additional notes..."
-                    rows={2}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    These notes are for your reference only and won't be saved to the business record.
-                  </p>
-                </div>
-              )}
-
               <div className="flex gap-3">
                 <Button type="submit" disabled={loading}>
                   {loading ? "Creating..." : "Create Business"}
                 </Button>
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  onClick={() => navigate(leadId ? `/admin/outreach/${leadId}` : "/admin/businesses")}
-                >
+                <Button type="button" variant="outline" onClick={() => navigate("/admin/businesses")}>
                   Cancel
                 </Button>
               </div>

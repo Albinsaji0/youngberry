@@ -2,23 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { 
-  Users, 
-  Briefcase, 
-  ShoppingBag, 
-  Heart, 
-  FileText, 
-  Shield,
-  Target,
-  UserCheck,
-  CheckCircle2,
-  AlertCircle,
-  ArrowRight,
-  TrendingUp
-} from "lucide-react";
+import { Users, Briefcase, ShoppingBag, Eye, Heart, FileText, Shield } from "lucide-react";
 
 type Stats = {
   students: number;
@@ -27,13 +13,6 @@ type Stats = {
   activeDeals: number;
   totalPosts: number;
   totalReactions: number;
-};
-
-type OutreachStats = {
-  toContact: number;
-  approached: number;
-  accepted: number;
-  overdueFollowUps: number;
 };
 
 export default function AdminDashboard() {
@@ -45,19 +24,11 @@ export default function AdminDashboard() {
     totalPosts: 0,
     totalReactions: 0
   });
-  const [outreachStats, setOutreachStats] = useState<OutreachStats>({
-    toContact: 0,
-    approached: 0,
-    accepted: 0,
-    overdueFollowUps: 0
-  });
-  const [loadingOutreach, setLoadingOutreach] = useState(true);
   const navigate = useNavigate();
   const { toast } = useToast();
 
   useEffect(() => {
     loadStats();
-    loadOutreachStats();
   }, []);
 
   const loadStats = async () => {
@@ -91,45 +62,6 @@ export default function AdminDashboard() {
     }
   };
 
-  const loadOutreachStats = async () => {
-    try {
-      // Fetch all leads with stage and follow-up info
-      const { data: leads, error } = await supabase
-        .from("merchant_lead")
-        .select("stage, next_follow_up_at");
-
-      if (error) {
-        console.error("Failed to load outreach stats:", error);
-        return;
-      }
-
-      const now = new Date();
-
-      // Count by stage
-      const toContact = leads?.filter(l => l.stage === "to_contact").length || 0;
-      const approached = leads?.filter(l => l.stage === "approached").length || 0;
-      const accepted = leads?.filter(l => l.stage === "accepted").length || 0;
-
-      // Count overdue follow-ups (next_follow_up_at < now AND stage in approached/accepted)
-      const overdueFollowUps = leads?.filter(l => {
-        if (!l.next_follow_up_at) return false;
-        if (!["approached", "accepted"].includes(l.stage)) return false;
-        return new Date(l.next_follow_up_at) < now;
-      }).length || 0;
-
-      setOutreachStats({
-        toContact,
-        approached,
-        accepted,
-        overdueFollowUps
-      });
-    } catch (error) {
-      console.error("Failed to load outreach stats:", error);
-    } finally {
-      setLoadingOutreach(false);
-    }
-  };
-
   const handleLogout = async () => {
     try {
       import("@/lib/eventTracking").then(({ trackEvent }) => {
@@ -157,8 +89,6 @@ export default function AdminDashboard() {
       });
     }
   };
-
-  const totalPipeline = outreachStats.toContact + outreachStats.approached + outreachStats.accepted;
 
   return (
     <div className="min-h-screen bg-background">
@@ -209,109 +139,6 @@ export default function AdminDashboard() {
             </CardContent>
           </Card>
         </div>
-
-        {/* Outreach Stats Card */}
-        <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-background">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <TrendingUp className="h-5 w-5 text-primary" />
-                Merchant Outreach
-              </CardTitle>
-              <CardDescription>
-                {totalPipeline} leads in pipeline
-              </CardDescription>
-            </div>
-            <Button size="sm" asChild>
-              <Link to="/admin/outreach">
-                View All
-                <ArrowRight className="h-4 w-4 ml-1" />
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {/* To Contact */}
-              <div className="p-4 rounded-lg bg-background border">
-                <div className="flex items-center gap-2 mb-1">
-                  <Target className="h-4 w-4 text-blue-500" />
-                  <span className="text-sm font-medium">To Contact</span>
-                </div>
-                <div className="text-2xl font-bold">
-                  {loadingOutreach ? "—" : outreachStats.toContact}
-                </div>
-                <Button 
-                  variant="link" 
-                  size="sm" 
-                  className="p-0 h-auto text-xs" 
-                  asChild
-                >
-                  <Link to="/admin/outreach">View list</Link>
-                </Button>
-              </div>
-
-              {/* Approached */}
-              <div className="p-4 rounded-lg bg-background border">
-                <div className="flex items-center gap-2 mb-1">
-                  <UserCheck className="h-4 w-4 text-amber-500" />
-                  <span className="text-sm font-medium">Approached</span>
-                </div>
-                <div className="text-2xl font-bold">
-                  {loadingOutreach ? "—" : outreachStats.approached}
-                </div>
-                <Button 
-                  variant="link" 
-                  size="sm" 
-                  className="p-0 h-auto text-xs" 
-                  asChild
-                >
-                  <Link to="/admin/outreach?stage=approached">View list</Link>
-                </Button>
-              </div>
-
-              {/* Accepted */}
-              <div className="p-4 rounded-lg bg-background border">
-                <div className="flex items-center gap-2 mb-1">
-                  <CheckCircle2 className="h-4 w-4 text-green-500" />
-                  <span className="text-sm font-medium">Accepted</span>
-                </div>
-                <div className="text-2xl font-bold">
-                  {loadingOutreach ? "—" : outreachStats.accepted}
-                </div>
-                <Button 
-                  variant="link" 
-                  size="sm" 
-                  className="p-0 h-auto text-xs" 
-                  asChild
-                >
-                  <Link to="/admin/outreach?stage=accepted">View list</Link>
-                </Button>
-              </div>
-
-              {/* Overdue Follow-ups */}
-              <div className={`p-4 rounded-lg border ${outreachStats.overdueFollowUps > 0 ? 'bg-destructive/10 border-destructive/30' : 'bg-background'}`}>
-                <div className="flex items-center gap-2 mb-1">
-                  <AlertCircle className={`h-4 w-4 ${outreachStats.overdueFollowUps > 0 ? 'text-destructive' : 'text-muted-foreground'}`} />
-                  <span className="text-sm font-medium">Overdue</span>
-                  {outreachStats.overdueFollowUps > 0 && (
-                    <Badge variant="destructive" className="text-xs px-1.5 py-0">!</Badge>
-                  )}
-                </div>
-                <div className={`text-2xl font-bold ${outreachStats.overdueFollowUps > 0 ? 'text-destructive' : ''}`}>
-                  {loadingOutreach ? "—" : outreachStats.overdueFollowUps}
-                </div>
-                <Button 
-                  variant="link" 
-                  size="sm" 
-                  className={`p-0 h-auto text-xs ${outreachStats.overdueFollowUps > 0 ? 'text-destructive' : ''}`}
-                  asChild
-                >
-                  <Link to="/admin/outreach?overdue=true">View overdue</Link>
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
 
         {/* Engagement Stats */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -387,25 +214,6 @@ export default function AdminDashboard() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Growth</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <Button asChild className="w-full">
-                <Link to="/admin/outreach">Merchant Outreach</Link>
-              </Button>
-              {outreachStats.overdueFollowUps > 0 && (
-                <Button asChild variant="destructive" className="w-full">
-                  <Link to="/admin/outreach?overdue=true">
-                    <AlertCircle className="h-4 w-4 mr-2" />
-                    {outreachStats.overdueFollowUps} Overdue Follow-ups
-                  </Link>
-                </Button>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
               <CardTitle>Platform Configuration</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
@@ -421,21 +229,21 @@ export default function AdminDashboard() {
             </CardContent>
           </Card>
 
-          <Card className="md:col-span-2">
+          <Card>
             <CardHeader>
               <CardTitle>System Tools</CardTitle>
             </CardHeader>
-            <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-2">
-              <Button asChild variant="outline">
+            <CardContent className="space-y-2">
+              <Button asChild className="w-full">
                 <Link to="/admin/announcements">Announcements</Link>
               </Button>
-              <Button asChild variant="outline">
+              <Button asChild variant="outline" className="w-full">
                 <Link to="/admin/support">Support Requests</Link>
               </Button>
-              <Button asChild variant="outline">
+              <Button asChild variant="outline" className="w-full">
                 <Link to="/admin/deletion-requests">Deletion Requests</Link>
               </Button>
-              <Button asChild variant="outline">
+              <Button asChild variant="outline" className="w-full">
                 <Link to="/admin/audit-log">Audit Log</Link>
               </Button>
             </CardContent>

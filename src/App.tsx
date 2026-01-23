@@ -61,9 +61,6 @@ import AdminAnnouncements from "./pages/admin/Announcements";
 import AdminAreas from "./pages/admin/Areas";
 import AdminSupportRequests from "./pages/admin/SupportRequests";
 import AdminDeletionRequests from "./pages/admin/DeletionRequests";
-import AdminOutreach from "./pages/admin/Outreach";
-import AdminOutreachDetail from "./pages/admin/OutreachDetail";
-import AdminOutreachOnboarding from "./pages/admin/OutreachOnboarding";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import NotFound from "./pages/NotFound";
@@ -148,9 +145,7 @@ const App = () => (
           <Route path="/admin/deletion-requests" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDeletionRequests /></ProtectedRoute>} />
           <Route path="/admin/audit-log" element={<ProtectedRoute allowedRoles={["admin"]}><AdminAuditLog /></ProtectedRoute>} />
           <Route path="/admin/announcements" element={<ProtectedRoute allowedRoles={["admin"]}><AdminAnnouncements /></ProtectedRoute>} />
-          <Route path="/admin/outreach" element={<ProtectedRoute allowedRoles={["admin"]}><AdminOutreach /></ProtectedRoute>} />
-          <Route path="/admin/outreach/:id" element={<ProtectedRoute allowedRoles={["admin"]}><AdminOutreachDetail /></ProtectedRoute>} />
-          <Route path="/admin/outreach/:id/onboarding" element={<ProtectedRoute allowedRoles={["admin"]}><AdminOutreachOnboarding /></ProtectedRoute>} />
+          
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
