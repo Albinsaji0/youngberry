@@ -1,4 +1,7 @@
 project_id = "exwjlfzhguqwielyfens"
 
 [functions.suggest-deal]
-verify_jwt = true
+verify_jwt = false
+
+[functions.admin-create-business]
+verify_jwt = false
