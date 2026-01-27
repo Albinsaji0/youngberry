@@ -5,3 +5,6 @@ verify_jwt = true
 
 [functions.geocode_business]
 verify_jwt = false
+
+[functions.directions]
+verify_jwt = false
