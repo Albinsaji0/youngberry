@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.resolve-qr]
 verify_jwt = false
+
+[functions.admin-generate-qr]
+verify_jwt = false
