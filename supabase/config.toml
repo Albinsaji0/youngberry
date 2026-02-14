@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.directions]
 verify_jwt = false
+
+[functions.resolve-qr]
+verify_jwt = false
